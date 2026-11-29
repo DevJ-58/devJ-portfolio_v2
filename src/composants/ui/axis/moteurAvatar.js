@@ -441,6 +441,7 @@ export function creerMoteurAvatar(canvas, { accent: accentInitial = '#10b981' } 
       T.jaw = pilote.jaw || 0; T.wide = pilote.wide || 0; T.round = pilote.round || 0
       T.smile = pilote.smile ?? 1
       T.browL = T.browR = pilote.sourcils || 0
+      T.press = pilote.press || 0; T.browIn = pilote.froncer || 0; T.squint = pilote.plisser || 0
       pose.yaw.t = pilote.yaw || 0; pose.pitch.t = pilote.pitch || 0; pose.roll.t = pilote.roll || 0
       gazeT = { x: pilote.regardX || 0, y: pilote.regardY || 0 }
       if (pilote.hochement) { kickNod(pilote.hochement); pilote.hochement = 0 }
