@@ -10,7 +10,7 @@
 }
 .zt--attente { min-height: 100vh; display: grid; place-items: center; font: 400 0.8rem/1 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--pale); }
 .zt-toile { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; }
-.zt-voile { position: fixed; inset: 0; background: #0a1640; pointer-events: none; mix-blend-mode: screen; }
+.zt-voile { position: fixed; inset: 0; background: var(--bleu); pointer-events: none; mix-blend-mode: screen; }
 
 /* ── En-tête ── */
 .zt-tete {
@@ -69,7 +69,7 @@
 /* ── Conclusion ── */
 .zt-fin { position: fixed; inset: 0; z-index: 6; display: grid; place-content: center; justify-items: center; gap: 26px; text-align: center; padding: 0 20px; background: rgba(3, 5, 10, 0.62); }
 .zt-fin h2 { margin: 0; font: 400 clamp(2.4rem, 7vw, 5.6rem)/1 var(--serif); letter-spacing: -0.03em; text-shadow: 0 10px 60px rgba(0, 0, 0, 0.9); }
-.zt-fin h2 em { font-style: italic; color: #a9c1ff; }
+.zt-fin h2 em { font-style: italic; color: var(--bleu); }
 
 /* ── Index ── */
 .zt-index {

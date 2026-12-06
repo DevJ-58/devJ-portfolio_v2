@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import * as THREE from 'three'
 import usePortfolioData from '@/hooks/usePortfolioData'
+import utiliserTheme from '@/store/utiliserTheme'
 import ProjectDetailOverlay from '@/composants/ui/projets3d/ProjectDetailOverlay'
 import ProjetsFull from '@/composants/ProjetsFull'
 import './zootrope.css'
@@ -20,7 +21,7 @@ const CATEGORIES = {
   ia: { label: 'IA & Data', color: '#D4537E' },
   impact: { label: 'Impact social', color: '#EF9F27' },
 }
-const BLEU = '#2f6bff'
+// La couleur de la scène suit le thème du portfolio (accent vif)
 // Découpage du défilement (0 → 1)
 const P_TUNNEL = 0.2 // fin de la plongée dans le tunnel
 const P_SALLE = 0.27 // arrivée dans la salle
@@ -48,16 +49,18 @@ function textureTitre(titre, couleur) {
 }
 // Halo radial (sol et portail)
 function textureHalo(couleur) {
+  const c0 = new THREE.Color(couleur), rgb = `${Math.round(c0.r * 255)},${Math.round(c0.g * 255)},${Math.round(c0.b * 255)}`
   const c = document.createElement('canvas'); c.width = c.height = 512
   const g = c.getContext('2d')
   const d = g.createRadialGradient(256, 256, 0, 256, 256, 256)
-  d.addColorStop(0, '#ffffff'); d.addColorStop(0.12, couleur); d.addColorStop(0.55, 'rgba(47,107,255,0.35)'); d.addColorStop(1, 'rgba(47,107,255,0)')
+  d.addColorStop(0, '#ffffff'); d.addColorStop(0.12, couleur); d.addColorStop(0.55, `rgba(${rgb},0.35)`); d.addColorStop(1, `rgba(${rgb},0)`)
   g.fillStyle = d; g.fillRect(0, 0, 512, 512)
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace
   return t
 }
 
-function Zootrope({ projets }) {
+function Zootrope({ projets, accent }) {
+  const BLEU = accent
   const navigate = useNavigate()
   const hoteRef = useRef(null)
   const toileRef = useRef(null)
@@ -166,13 +169,13 @@ function Zootrope({ projets }) {
     // sol bleu lumineux et cercle
     const sol = new THREE.Mesh(new THREE.CircleGeometry(7.6, 96), new THREE.MeshBasicMaterial({ map: halo, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))
     sol.rotation.x = -Math.PI / 2; sol.position.y = 0.01; salle.add(sol)
-    const cercle = new THREE.Mesh(new THREE.RingGeometry(2.6, 2.63, 128), new THREE.MeshBasicMaterial({ color: '#9db8ff', transparent: true, opacity: 0.35 }))
+    const cercle = new THREE.Mesh(new THREE.RingGeometry(2.6, 2.63, 128), new THREE.MeshBasicMaterial({ color: new THREE.Color(BLEU).lerp(new THREE.Color('#ffffff'), 0.45), transparent: true, opacity: 0.35 }))
     cercle.rotation.x = -Math.PI / 2; cercle.position.y = 0.02; salle.add(cercle)
     // poussière lumineuse
     const pts = new Float32Array(600 * 3)
     for (let i = 0; i < 600; i += 1) { const a = Math.random() * Math.PI * 2, d = Math.random() * 7.5; pts[i * 3] = Math.cos(a) * d; pts[i * 3 + 1] = Math.random() * 7; pts[i * 3 + 2] = Math.sin(a) * d }
     const geoP = new THREE.BufferGeometry(); geoP.setAttribute('position', new THREE.BufferAttribute(pts, 3))
-    const poussiere = new THREE.Points(geoP, new THREE.PointsMaterial({ color: '#8fb0ff', size: 0.025, transparent: true, opacity: 0.6 }))
+    const poussiere = new THREE.Points(geoP, new THREE.PointsMaterial({ color: new THREE.Color(BLEU).lerp(new THREE.Color('#ffffff'), 0.5), size: 0.025, transparent: true, opacity: 0.6 }))
     salle.add(poussiere)
     // la silhouette au centre (dos à la caméra)
     const noir = new THREE.MeshBasicMaterial({ color: '#05060a' })
@@ -294,7 +297,7 @@ function Zootrope({ projets }) {
       tex.forEach((e) => e.tex.dispose?.())
       renderer.dispose()
     }
-  }, [projets, n])
+  }, [projets, n, BLEU])
 
   useEffect(() => { window.scrollTo(0, 0) }, [])
   useEffect(() => {
@@ -319,7 +322,7 @@ function Zootrope({ projets }) {
   const voile = 0.75 * Math.max(0, 1 - Math.abs(p - (P_SALLE - 0.02)) / 0.025)
 
   return (
-    <div className="zt" style={{ height: `${(4.5 + n * 1.15) * 100}vh` }} ref={hoteRef}>
+    <div className="zt" style={{ height: `${(4.5 + n * 1.15) * 100}vh`, '--bleu': BLEU }} ref={hoteRef}>
       <canvas className="zt-toile" ref={toileRef} aria-hidden="true" />
       <div className="zt-voile" style={{ opacity: voile }} aria-hidden="true" />
 
@@ -387,10 +390,13 @@ function Zootrope({ projets }) {
 
 export default function ProjetsZootrope() {
   const { projets: donnees, chargement } = usePortfolioData([])
+  const { theme, getThemeEffectif } = utiliserTheme()
+  const eff = getThemeEffectif ? getThemeEffectif() : theme
+  const accent = eff?.accentVif || theme?.accent || '#2f6bff'
   const projets = useMemo(() => donnees.map((p) => ({ ...p, tags: Array.isArray(p.tags) ? p.tags : p.tags ? Object.values(p.tags) : [] })), [donnees])
   const [repli] = useState(() => (typeof window !== 'undefined' && (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !webglDispo())))
   if (repli) return <ProjetsFull />
   if (chargement && !projets.length) return <div className="zt zt--attente"><p>Chargement des projets…</p></div>
   if (!projets.length) return <ProjetsFull />
-  return <Zootrope projets={projets} />
+  return <Zootrope projets={projets} accent={accent} />
 }
