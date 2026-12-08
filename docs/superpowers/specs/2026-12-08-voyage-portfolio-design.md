@@ -1,6 +1,8 @@
 # Le voyage — refonte immersive du portfolio DevJ
 
 Date : 8 décembre 2026 · Statut : en attente d'approbation
+Branche : `claude/voyage-immersif` (demande de Fréjus : ne pas mêler ce
+chantier au portfolio actuel tant qu'il n'est pas prêt).
 
 ## 1. Intention
 
@@ -164,11 +166,24 @@ Fréjus pendant la construction).
   année, ordre, visible, image (affiche ou vignette), vidéo courte en boucle
   muette (montage/contenu), lien externe (TikTok, YouTube…).
 - Images : téléversement existant (src/services/televersement.js, WebP).
-  Vidéos : téléversement Firebase Storage, format MP4 H.264 court et léger
-  (limites de taille à fixer par le constructeur).
-- Sources de départ : ses affiches (images qu'il fournira), ses TikTok
-  (fichiers d'origine qu'il fournira), les montages déjà produits (présentation
-  AXIS, Action ou Vérité, AirScan).
+  Vidéos : Firebase Storage. Fréjus pense que le stockage fonctionne (ses
+  images de projets s'envoient) ; le constructeur le vérifie au début (le
+  téléversement d'images renvoie `mode: 'stockage'` ou `'integre'`). Si
+  Storage n'est pas disponible, repli sur Cloudinary (offre gratuite), à
+  confirmer avec Fréjus. Format MP4 H.264 court et léger ; pas de repli
+  « intégré au document » pour les vidéos.
+- Sources de départ :
+  - **Affiches** : 20 visuels fournis par Fréjus le 8/12 (Chez Momo, AfriStay
+    — flyers, cartes, posts —, Ya Bon Prix, Honodev, ses propres affiches
+    DevJ), rangés en WebP dans `public/asset/creations/` comme contenu de
+    départ, à importer ensuite dans la collection « créations ».
+  - **Vidéos** : Fréjus autorise la publication de ses vidéos TikTok (dont les
+    montages déjà produits : présentation AXIS, épisodes Action ou Vérité,
+    AirScan). Le constructeur retient une seule version par vidéo (la plus
+    récente : `presentation-axis-tiktok-v3`, épisodes finaux) et en tire des
+    boucles courtes muettes.
+  - Ses fichiers TikTok d'origine restent à fournir ; en attendant, les
+    montages ci-dessus suffisent pour construire les mondes 3 et 4.
 - Tant qu'une catégorie est vide, son monde s'affiche quand même avec ce qui
   existe (pas de monde cassé).
 
