@@ -10,7 +10,7 @@
 import * as THREE from 'three'
 import { creerProgression } from './noyau/progression.js'
 import { creerTrajectoire } from './noyau/trajectoire.js'
-import { cameraDeSortie, aFranchi, creerMateriauPorte } from './noyau/portail.js'
+import { cameraDeSortie, aFranchi, estPassee, creerMateriauPorte } from './noyau/portail.js'
 import { creerPostTraitement } from './noyau/postTraitement.js'
 import { creerChargeur } from './noyau/textures.js'
 import { decouper } from './decoupage.js'
@@ -106,8 +106,7 @@ export function creerMoteur({ toile, mondes: fabriques, donnees, accent, clair, 
     monde.mettreAJour({ t, dt, u, approche, souris: sourisL, camera, clair: ctx.clair })
 
     // déjà passée de l'autre côté de la porte : on est dans le monde suivant
-    monde.porte.updateMatrixWorld()
-    const traversee = approche > 0 && monde.porte.worldToLocal(local.copy(camera.position)).z < 0
+    const traversee = estPassee(monde.porte, camera.position, camera.near, approche)
 
     // visée
     rayon.setFromCamera(sourisL, camera)

@@ -15,6 +15,7 @@ import Parcours from '@/composants/portfolio/sections/Parcours'
 import Competences from '@/composants/portfolio/sections/Competences'
 import Contact from '@/composants/portfolio/sections/Contact'
 import { creerMoteur } from '@/voyage/moteur'
+import { webgl2Dispo } from '@/voyage/webgl'
 import { creerMondeWeb } from '@/voyage/mondes/web'
 import { creerMondeDesign } from '@/voyage/mondes/design'
 import { creationsDepart } from '@/voyage/donnees/creationsDepart'
@@ -27,9 +28,6 @@ const MONDES = [
 ]
 const COULEURS_TYPE = { frontend: '#5DCAA5', fullstack: '#378ADD', ia: '#D4537E', impact: '#EF9F27' }
 
-function webglDispo() {
-  try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')) } catch { return false }
-}
 
 // la phrase d'un monde : monte de 0.05 à 0.15, reste, descend de 0.35 à 0.45
 const opacitePhrase = (u) => Math.max(0, Math.min(1, (u - 0.05) / 0.1, (0.45 - u) / 0.1))
@@ -65,7 +63,7 @@ function PanneauInfos({ section, eff, clair, competences, onFermer }) {
   )
 }
 
-function Voyage({ projets, creations, competences, eff, clair, accent, accentTexte, basculerMode }) {
+function Voyage({ projets, creations, competences, eff, clair, accent, accentTexte, basculerMode, surEchec }) {
   const navigate = useNavigate()
   const toileRef = useRef(null)
   const moteurRef = useRef(null)
@@ -80,19 +78,27 @@ function Voyage({ projets, creations, competences, eff, clair, accent, accentTex
   useEffect(() => { ouvertRef.current = ouvert }, [ouvert])
 
   useEffect(() => {
-    const moteur = creerMoteur({
-      toile: toileRef.current,
-      mondes: MONDES.map((m) => m.fabrique),
-      donnees: { projets, creations },
-      accent, clair,
-      rappels: {
-        surVise: (v) => setVise(v),
-        surClic: (v) => (v.type === 'projet' ? setProjet(v.donnee) : setAffiche(v.donnee)),
-        surMonde: (index, u) => {
-          phrasesRef.current.forEach((el, i) => { if (el) el.style.opacity = i === index ? opacitePhrase(u) : 0 })
+    let moteur
+    try {
+      moteur = creerMoteur({
+        toile: toileRef.current,
+        mondes: MONDES.map((m) => m.fabrique),
+        donnees: { projets, creations },
+        accent, clair,
+        rappels: {
+          surVise: (v) => setVise(v),
+          surClic: (v) => (v.type === 'projet' ? setProjet(v.donnee) : setAffiche(v.donnee)),
+          surMonde: (index, u) => {
+            phrasesRef.current.forEach((el, i) => { if (el) el.style.opacity = i === index ? opacitePhrase(u) : 0 })
+          },
         },
-      },
-    })
+      })
+    } catch (e) {
+      // contexte WebGL refusé (GPU bloqué, trop de contextes…) : la version lecture
+      console.warn('[voyage] repli sur la version lecture', e)
+      surEchec()
+      return
+    }
     moteurRef.current = moteur
     if (import.meta.env.DEV) window.__voyage = moteur // crochet pour outils/voyage/verifier.cjs
     return () => { moteur.liberer(); moteurRef.current = null }
@@ -210,12 +216,13 @@ export default function PageVoyage() {
   const accentTexte = eff?.accent || accent
   const projets = useMemo(() => donnees.map((p) => ({ ...p, tags: Array.isArray(p.tags) ? p.tags : p.tags ? Object.values(p.tags) : [] })), [donnees])
   const competencesAffichees = useMemo(() => normaliserCompetences(competences), [competences])
-  const [repli] = useState(() => typeof window !== 'undefined' && (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !webglDispo()))
+  const [repliInitial] = useState(() => typeof window !== 'undefined' && (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !webgl2Dispo()))
 
-  if (repli) return <PortfolioPage />
+  const [echec, setEchec] = useState(false)
+  if (repliInitial || echec) return <PortfolioPage />
   if (chargement) return <div className={`vy vy--attente${clair ? ' vy--clair' : ''}`} />
   return (
-    <Voyage projets={projets} creations={creationsDepart} competences={competencesAffichees}
+    <Voyage surEchec={() => setEchec(true)} projets={projets} creations={creationsDepart} competences={competencesAffichees}
       eff={eff} clair={clair} accent={accent} accentTexte={accentTexte} basculerMode={() => toggleMode()} />
   )
 }

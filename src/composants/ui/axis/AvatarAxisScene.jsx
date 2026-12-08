@@ -24,7 +24,14 @@ export default function AvatarAxisScene({ width = 280, height = 280, etat }) {
 
   // Création / destruction du moteur 3D
   useEffect(() => {
-    const moteur = creerMoteurAvatar(canvasRef.current, { accent: utiliserTheme.getState().theme.accent })
+    let moteur
+    try {
+      moteur = creerMoteurAvatar(canvasRef.current, { accent: utiliserTheme.getState().theme.accent })
+    } catch (e) {
+      // pas de WebGL 2 (vieil appareil, GPU bloqué) : l'avatar s'efface, la page reste
+      console.warn('[AvatarAxis] rendu 3D indisponible', e)
+      return
+    }
     moteurRef.current = moteur
     const st = utiliserStore.getState().devjai
     moteur.definirTexte(st.texteParole)

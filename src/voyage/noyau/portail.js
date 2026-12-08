@@ -53,6 +53,15 @@ void main(){
   gl_FragColor = vec4(col, 1.);
 }`
 
+// La caméra est passée de l'autre côté de la porte — ou si près de son plan que
+// le plan proche la coupe déjà : on montre alors le monde suivant.
+const _local = new THREE.Vector3()
+export function estPassee(porte, position, near, approche) {
+  if (approche <= 0) return false
+  porte.updateMatrixWorld()
+  return porte.worldToLocal(_local.copy(position)).z < near * 1.5
+}
+
 export function creerMateriauPorte({ accent }) {
   return new THREE.ShaderMaterial({
     vertexShader: VERT,

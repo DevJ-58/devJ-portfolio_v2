@@ -98,6 +98,15 @@ async function scenario(navigateur, appareil, options) {
   e = await pousser(0.25 - (e2.u % 1)) // monde 1, u ≈ 0.25
   await basculer(); await pause(1500); await capture('04-clair-monde1')
   e = await pousser(1.0); await capture('05-clair-monde2')
+  // la couleur affichée est celle voulue (sortie sRGB) : le papier #ece7de en haut de l'image
+  const ciel = await page.evaluate(async (src) => {
+    const i = new Image(); await new Promise((ok) => { i.onload = ok; i.src = 'data:image/png;base64,' + src })
+    const c = document.createElement('canvas'); c.width = i.width; c.height = i.height
+    const g = c.getContext('2d'); g.drawImage(i, 0, 0)
+    return [...g.getImageData(Math.round(i.width * 0.92), Math.round(i.height * 0.12), 1, 1).data.slice(0, 3)]
+  }, (await page.screenshot()).toString('base64'))
+  const proche = Math.max(Math.abs(ciel[0] - 0xec), Math.abs(ciel[1] - 0xe7), Math.abs(ciel[2] - 0xde)) <= 14
+  verdict(appareil, 'couleurs justes (papier #ece7de)', proche, `rgb(${ciel.join(', ')})`)
   await basculer(); await pause(1500); await capture('06-sombre-monde2')
   verdict(appareil, 'mode clair dans chaque monde', erreurs.length === avant, `captures 04 à 06 (monde ${e.index})`)
 
@@ -151,6 +160,20 @@ async function scenario(navigateur, appareil, options) {
 ;(async () => {
   const navigateur = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
   await scenario(navigateur, 'pc', { viewport: { width: 1440, height: 900 } })
+  // sans WebGL 2 : la version lecture, jamais une page blanche
+  {
+    const sansGl2 = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+    const ctx = await sansGl2.newContext({ viewport: { width: 1280, height: 800 } })
+    await ctx.route('**/firestore.googleapis.com/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }))
+    // un vieil appareil : WebGL 1 seulement
+    await ctx.addInitScript(() => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return t === 'webgl2' ? null : g.call(this, t, ...a) } })
+    const page = await ctx.newPage(); const err = []
+    page.on('pageerror', (e) => err.push(e.message))
+    await page.goto(URL_VOYAGE); await pause(6000)
+    const lecture = (await page.$$('.pf-wrap')).length > 0, toile = (await page.$$('.vy-toile')).length > 0
+    verdict('sans webgl2', 'repli sur la version lecture', lecture && !toile && err.length === 0, err.slice(0, 2).join(' | '))
+    await sansGl2.close()
+  }
   await scenario(navigateur, 'mobile', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
   await navigateur.close()
   console.log(echecs ? `\n${echecs} contrôle(s) en échec` : '\nTout est OK')
