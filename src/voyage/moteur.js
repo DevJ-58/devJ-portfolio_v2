@@ -91,6 +91,11 @@ export function creerMoteur({ toile, mondes: fabriques, donnees, accent, clair, 
     const monde = mondes[index], suivant = mondes[(index + 1) % mondes.length]
     if (index !== indexPrec) { if (indexPrec !== -1) choc = 1; indexPrec = index; uPrec = -1 }
     if (Math.abs(u - uPrec) > 0.004) { uPrec = u; rappels.surMonde?.(index, u) }
+    // médias : seul le monde courant (et le suivant, vu par la porte) joue
+    mondes.forEach((m, i) => {
+      const a = i === index || (m === suivant && u > 0.7)
+      if (m.actif !== a) { m.actif = a; m.activer?.(a) }
+    })
 
     // caméra : trajectoire + respiration + regard à la souris (la caméra ne s'arrête jamais)
     trajectoires[index].echantillonner(u, cible)
@@ -147,7 +152,9 @@ export function creerMoteur({ toile, mondes: fabriques, donnees, accent, clair, 
   }
 
   const reprendre = () => { if (arret) return; dernier = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(image) }
-  const surVisibilite = () => { if (document.hidden) cancelAnimationFrame(raf); else reprendre() }
+  const surVisibilite = () => {
+    if (document.hidden) { cancelAnimationFrame(raf); mondes.forEach((m) => { if (m.actif) { m.actif = false; m.activer?.(false) } }) } else reprendre()
+  }
   document.addEventListener('visibilitychange', surVisibilite)
   raf = requestAnimationFrame(image)
 
