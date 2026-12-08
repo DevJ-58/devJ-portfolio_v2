@@ -1,15 +1,27 @@
-/* ═══ /projets « zootrope » : scène 3D pilotée par le défilement ═══ */
+/* ═══ /projets « zootrope » : salle d'écrans : la molette tourne, la souris choisit ═══ */
 .zt {
   --serif: 'Fraunces', Georgia, serif;
   --mono: 'Space Mono', ui-monospace, monospace;
   --sans: 'Inter', system-ui, sans-serif;
-  --texte: #f2f0ec;
-  --pale: rgba(242, 240, 236, 0.62);
+  --texte-rgb: 242, 240, 236;
+  --fond-rgb: 3, 5, 10;
+  --texte: rgb(var(--texte-rgb));
+  --pale: rgba(var(--texte-rgb), 0.62);
+  --ombre: rgba(0, 0, 0, 0.9);
   --bleu: #2f6bff;
-  position: relative; background: #03050a; color: var(--texte); font-family: var(--sans);
+  --accent-texte: var(--bleu);
+  position: relative; height: 100vh; height: 100dvh; overflow: hidden; background: rgb(var(--fond-rgb)); color: var(--texte); font-family: var(--sans);
 }
+/* Mode clair du portfolio : fond clair, texte ardoise, accent foncé pour les textes */
+.zt--clair {
+  --texte-rgb: 15, 23, 42;
+  --fond-rgb: 238, 240, 245;
+  --pale: rgba(var(--texte-rgb), 0.68);
+  --ombre: rgba(238, 240, 245, 0.85);
+}
+.zt--clair .zt-voile { mix-blend-mode: multiply; }
 .zt--attente { min-height: 100vh; display: grid; place-items: center; font: 400 0.8rem/1 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--pale); }
-.zt-toile { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; }
+.zt-toile { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; touch-action: none; }
 .zt-voile { position: fixed; inset: 0; background: var(--bleu); pointer-events: none; mix-blend-mode: screen; }
 
 /* ── En-tête ── */
@@ -18,13 +30,13 @@
   padding: clamp(14px, 2.4vw, 28px) clamp(16px, 3vw, 40px);
 }
 .zt-logo { font: 700 1.05rem/1 var(--serif); letter-spacing: 0.02em; white-space: nowrap; }
-.zt-logo span { color: var(--bleu); }
+.zt-logo span { color: var(--accent-texte); }
 .zt-logo em { font-weight: 400; font-style: italic; color: var(--pale); margin-left: 6px; }
 .zt-tete__droite { display: flex; align-items: center; gap: 18px; }
 .zt-lien {
   background: none; border: 0; padding: 6px 0; color: var(--texte); cursor: pointer;
   font: 400 0.7rem/1 var(--mono); letter-spacing: 0.16em; text-transform: uppercase;
-  border-bottom: 1px solid rgba(242, 240, 236, 0.3); transition: border-color 0.3s;
+  border-bottom: 1px solid rgba(var(--texte-rgb), 0.3); transition: border-color 0.3s;
 }
 .zt-lien:hover { border-color: var(--texte); }
 .zt-compteur { font: 400 0.75rem/1 var(--mono); letter-spacing: 0.14em; }
@@ -33,15 +45,15 @@
 /* ── Textes de l'ouverture ── */
 .zt-titre, .zt-phrase, .zt-aide { position: fixed; z-index: 5; pointer-events: none; }
 .zt-titre { inset: 0; display: grid; place-content: center; text-align: center; gap: 14px; }
-.zt-titre h1 { margin: 0; font: 400 clamp(3.4rem, 11vw, 9rem)/0.92 var(--serif); letter-spacing: -0.03em; text-shadow: 0 10px 60px rgba(0, 0, 0, 0.8); }
+.zt-titre h1 { margin: 0; font: 400 clamp(3.4rem, 11vw, 9rem)/0.92 var(--serif); letter-spacing: -0.03em; text-shadow: 0 10px 60px var(--ombre); }
 .zt-titre h1 em { font-style: italic; font-weight: 300; }
 .zt-titre p { margin: 0; font: 400 0.78rem/1 var(--mono); letter-spacing: 0.2em; text-transform: uppercase; color: var(--pale); }
 .zt-phrase {
   left: clamp(16px, 4vw, 56px); bottom: clamp(70px, 12vh, 130px); max-width: 16ch; margin: 0;
-  font: 400 clamp(1.8rem, 4.4vw, 3.4rem)/1.04 var(--serif); letter-spacing: -0.02em; text-shadow: 0 6px 40px rgba(0, 0, 0, 0.9);
+  font: 400 clamp(1.8rem, 4.4vw, 3.4rem)/1.04 var(--serif); letter-spacing: -0.02em; text-shadow: 0 6px 40px var(--ombre);
 }
 .zt-phrase em { font-style: italic; }
-.zt-aide { left: 50%; bottom: 28px; transform: translateX(-50%); margin: 0; font: 400 0.68rem/1 var(--mono); letter-spacing: 0.2em; text-transform: uppercase; color: var(--pale); }
+.zt-aide { left: clamp(16px, 4vw, 56px); bottom: 34px; margin: 0; font: 400 0.68rem/1 var(--mono); letter-spacing: 0.2em; text-transform: uppercase; color: var(--pale); }
 .zt-aide span { display: inline-block; animation: zt-flotte 1.6s ease-in-out infinite; }
 @keyframes zt-flotte { 50% { transform: translateY(5px); } }
 
@@ -54,40 +66,69 @@
 .zt-fiche.est-visible { opacity: 1; transform: none; pointer-events: auto; }
 .zt-fiche__cat { display: inline-flex; align-items: center; gap: 8px; font: 400 0.68rem/1 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--pale); }
 .zt-fiche__cat i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
-.zt-fiche__titre { margin: 0; font: 400 clamp(2.6rem, 7vw, 5.4rem)/0.95 var(--serif); letter-spacing: -0.03em; text-shadow: 0 8px 50px rgba(0, 0, 0, 0.9); }
-.zt-fiche__desc { margin: 0; max-width: 44ch; font: 400 0.95rem/1.5 var(--sans); color: rgba(242, 240, 236, 0.8); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-shadow: 0 2px 16px rgba(0, 0, 0, 0.9); }
+.zt-fiche__titre { margin: 0; font: 400 clamp(2.6rem, 7vw, 5.4rem)/0.95 var(--serif); letter-spacing: -0.03em; text-shadow: 0 8px 50px var(--ombre); }
+.zt-fiche__desc { margin: 0; max-width: 44ch; font: 400 0.95rem/1.5 var(--sans); color: rgba(var(--texte-rgb), 0.8); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-shadow: 0 2px 16px var(--ombre); }
 .zt-fiche__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
 .zt-bouton {
   display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 999px; cursor: pointer; text-decoration: none;
-  background: rgba(3, 5, 10, 0.55); border: 1px solid rgba(242, 240, 236, 0.35); color: var(--texte); backdrop-filter: blur(8px);
+  background: rgba(var(--fond-rgb), 0.55); border: 1px solid rgba(var(--texte-rgb), 0.35); color: var(--texte); backdrop-filter: blur(8px);
   font: 400 0.7rem/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; transition: background 0.3s, border-color 0.3s;
 }
 .zt-bouton:hover { border-color: var(--texte); }
-.zt-bouton--plein { background: var(--texte); color: #03050a; border-color: var(--texte); }
-.zt-bouton--plein:hover { background: #fff; }
+.zt-bouton--plein { background: var(--texte); color: rgb(var(--fond-rgb)); border-color: var(--texte); }
+.zt-bouton--plein:hover { opacity: 0.88; }
 
-/* ── Conclusion ── */
-.zt-fin { position: fixed; inset: 0; z-index: 6; display: grid; place-content: center; justify-items: center; gap: 26px; text-align: center; padding: 0 20px; background: rgba(3, 5, 10, 0.62); }
-.zt-fin h2 { margin: 0; font: 400 clamp(2.4rem, 7vw, 5.6rem)/1 var(--serif); letter-spacing: -0.03em; text-shadow: 0 10px 60px rgba(0, 0, 0, 0.9); }
-.zt-fin h2 em { font-style: italic; color: var(--bleu); }
+/* ── Passer l'intro ── */
+.zt-passer { position: fixed; z-index: 6; right: clamp(16px, 3vw, 40px); bottom: 26px; background: none; border: 0; cursor: pointer; color: var(--pale); font: 400 0.68rem/1 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; }
+.zt-passer:hover { color: var(--texte); }
+
+/* ── Étiquette qui suit la souris ── */
+.zt-etiquette {
+  position: fixed; left: 0; top: 0; z-index: 7; pointer-events: none; display: grid; gap: 6px; max-width: 280px;
+  padding: 12px 14px; border-radius: 12px; background: rgba(var(--fond-rgb), 0.82); border: 1px solid rgba(var(--texte-rgb), 0.16); backdrop-filter: blur(8px);
+  opacity: 0; transition: opacity 0.2s; will-change: transform;
+}
+.zt-etiquette.est-visible { opacity: 1; }
+.zt-etiquette span { display: inline-flex; align-items: center; gap: 7px; font: 400 0.62rem/1 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--pale); }
+.zt-etiquette span i { width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+.zt-etiquette strong { font: 400 1.25rem/1.1 var(--serif); letter-spacing: -0.01em; }
+.zt-etiquette em { font: 400 0.6rem/1 var(--mono); font-style: normal; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent-texte); }
+
+/* ── Appel discret vers AXIS ── */
+.zt-appel {
+  position: fixed; z-index: 6; right: clamp(16px, 3vw, 40px); bottom: 22px; cursor: pointer; padding: 11px 18px; border-radius: 999px;
+  background: rgba(var(--fond-rgb), 0.55); border: 1px solid rgba(var(--texte-rgb), 0.22); color: var(--pale); backdrop-filter: blur(8px);
+  font: 400 0.64rem/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; transition: border-color 0.3s, color 0.3s;
+}
+.zt-appel b { font-weight: 400; color: var(--texte); margin-left: 6px; }
+.zt-appel:hover { border-color: var(--bleu); color: var(--texte); }
 
 /* ── Index ── */
 .zt-index {
   position: fixed; z-index: 20; top: 70px; right: clamp(16px, 3vw, 40px); width: min(340px, calc(100vw - 32px)); max-height: calc(100vh - 100px); overflow-y: auto;
-  background: rgba(5, 8, 16, 0.92); border: 1px solid rgba(242, 240, 236, 0.14); border-radius: 18px; padding: 10px; backdrop-filter: blur(12px);
+  background: rgba(var(--fond-rgb), 0.94); border: 1px solid rgba(var(--texte-rgb), 0.14); border-radius: 18px; padding: 10px; backdrop-filter: blur(12px);
 }
 .zt-index ol { list-style: none; margin: 0; padding: 0; }
 .zt-index button {
   width: 100%; display: flex; align-items: center; gap: 14px; padding: 12px; border: 0; border-radius: 12px; background: none; cursor: pointer; text-align: left;
   color: var(--texte); font: 400 1.05rem/1.2 var(--serif);
 }
-.zt-index button:hover { background: rgba(242, 240, 236, 0.06); }
+.zt-index button:hover { background: rgba(var(--texte-rgb), 0.06); }
 .zt-index button span { font: 400 0.68rem/1 var(--mono); color: var(--pale); }
 .zt-index button i { margin-left: auto; width: 8px; height: 8px; border-radius: 50%; }
 .zt-detail { position: relative; z-index: 30; }
+.zt-mode { display: inline-flex; align-items: center; gap: 6px; }
+.zt-mode b { font-weight: 400; }
 
 @media (max-width: 760px) {
   .zt-logo em { display: none; }
+  .zt-tete__droite { gap: 14px; }
+  .zt-mode b, .zt-compteur i { display: none; }
+  .zt-mode span { font-size: 0.95rem; }
   .zt-fiche { bottom: 22px; }
   .zt-fiche__desc { -webkit-line-clamp: 3; }
+  .zt-aide { left: 50%; bottom: 76px; transform: translateX(-50%); white-space: nowrap; font-size: 0.6rem; letter-spacing: 0.14em; }
+  .zt-appel { left: 50%; right: auto; transform: translateX(-50%); white-space: nowrap; }
+  .zt-appel span { display: none; }
+  .zt-appel b::before { content: 'Votre projet ? '; color: var(--pale); }
 }
