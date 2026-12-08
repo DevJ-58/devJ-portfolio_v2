@@ -50,13 +50,13 @@ function textureHalo(couleur) {
   const c = document.createElement('canvas'); c.width = c.height = 512
   const g = c.getContext('2d')
   const d = g.createRadialGradient(256, 256, 0, 256, 256, 256)
-  d.addColorStop(0, '#ffffff'); d.addColorStop(0.12, couleur); d.addColorStop(0.55, `rgba(${rgb},0.35)`); d.addColorStop(1, `rgba(${rgb},0)`)
+  d.addColorStop(0, `rgba(${rgb},0.55)`); d.addColorStop(0.5, `rgba(${rgb},0.28)`); d.addColorStop(1, `rgba(${rgb},0)`)
   g.fillStyle = d; g.fillRect(0, 0, 512, 512)
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace
   return t
 }
 
-function Zootrope({ projets, accent }) {
+function Zootrope({ projets, accent, accentTexte, clair, basculerMode }) {
   const BLEU = accent
   const navigate = useNavigate()
   const toileRef = useRef(null)
@@ -167,11 +167,6 @@ function Zootrope({ projets, accent }) {
     sol.rotation.x = -Math.PI / 2; sol.position.y = 0.01; salle.add(sol)
     const cercle = new THREE.Mesh(new THREE.RingGeometry(2.6, 2.63, 128), new THREE.MeshBasicMaterial({ color: new THREE.Color(BLEU).lerp(new THREE.Color('#ffffff'), 0.45), transparent: true, opacity: 0.35 }))
     cercle.rotation.x = -Math.PI / 2; cercle.position.y = 0.02; salle.add(cercle)
-    const pts = new Float32Array(600 * 3)
-    for (let i = 0; i < 600; i += 1) { const a = Math.random() * Math.PI * 2, d = Math.random() * 7.5; pts[i * 3] = Math.cos(a) * d; pts[i * 3 + 1] = Math.random() * 7; pts[i * 3 + 2] = Math.sin(a) * d }
-    const geoP = new THREE.BufferGeometry(); geoP.setAttribute('position', new THREE.BufferAttribute(pts, 3))
-    const poussiere = new THREE.Points(geoP, new THREE.PointsMaterial({ color: new THREE.Color(BLEU).lerp(new THREE.Color('#ffffff'), 0.5), size: 0.025, transparent: true, opacity: 0.6 }))
-    salle.add(poussiere)
     const noir = new THREE.MeshBasicMaterial({ color: '#05060a' })
     const silhouette = new THREE.Group()
     const corps = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.62, 6, 16), noir); corps.position.y = 1.22
@@ -224,7 +219,18 @@ function Zootrope({ projets, accent }) {
       const tuile = tuiles.find((t) => t.userData.colonne === ancre(k) && t.userData.rang === 1)
       setTimeout(() => choisir(tuile), 900)
     }
-    api.current = { fermer, passerIntro, tournerVers }
+    // mode clair / sombre du portfolio, appliqué à chaud sans reconstruire la scène
+    const appliquerMode = (estClair) => {
+      S.clair = estClair
+      const fondT = estClair ? '#e9ecf2' : '#03050a', fondS = estClair ? '#eef0f5' : '#04070f'
+      tunnel.background.set(fondT); tunnel.fog.color.set(fondT)
+      salle.background.set(fondS); salle.fog.color.set(fondS)
+      ;[portail, sol].forEach((m) => { m.material.blending = estClair ? THREE.NormalBlending : THREE.AdditiveBlending; m.material.needsUpdate = true })
+      cercle.material.color.set(BLEU).lerp(new THREE.Color(estClair ? '#0f172a' : '#ffffff'), estClair ? 0.25 : 0.45)
+      cercle.material.opacity = estClair ? 0.5 : 0.35
+      noir.color.set(estClair ? '#0f172a' : '#05060a')
+    }
+    api.current = { fermer, passerIntro, tournerVers, appliquerMode }
 
     // ── Taille
     const taille = () => {
@@ -323,7 +329,6 @@ function Zootrope({ projets, accent }) {
       if (S.salle && !S.choisi && now - S.derniereAction > 4000) S.rotCible += dt * 0.025
       S.rot += (S.rotCible - S.rot) * Math.min(1, dt * 5)
       mur.rotation.y = S.rot
-      poussiere.rotation.y = t * 0.02
       silhouette.rotation.y = Math.sin(t * 0.5) * 0.06
 
       // survol
@@ -337,7 +342,7 @@ function Zootrope({ projets, accent }) {
         const u = tu.userData
         const cibleP = tu === vise ? 1 : 0
         u.pop += (cibleP - u.pop) * Math.min(1, dt * 9)
-        const cibleL = S.choisi ? 0.35 : quelque && tu !== vise ? 0.55 : 1
+        const cibleL = S.choisi ? (S.clair ? 0.55 : 0.35) : quelque && tu !== vise ? (S.clair ? 0.72 : 0.55) : 1
         u.lum += (cibleL - u.lum) * Math.min(1, dt * 7)
         tu.position.copy(u.base).multiplyScalar(1 - u.pop * 0.08)
         tu.scale.setScalar(1 + u.pop * 0.16)
@@ -384,6 +389,8 @@ function Zootrope({ projets, accent }) {
     }
   }, [projets, n, BLEU, tactile])
 
+  useEffect(() => { api.current.appliquerMode?.(clair) }, [clair, projets, n, BLEU, tactile])
+
   useEffect(() => {
     const echap = (e) => { if (e.key === 'Escape') { setDetail(null); setIndexOuvert(false); api.current.fermer?.() } }
     window.addEventListener('keydown', echap)
@@ -401,7 +408,7 @@ function Zootrope({ projets, accent }) {
   const phraseOpacite = Math.min(entre(introP, 0.28, 0.35), 1 - entre(introP, 0.5, 0.56))
 
   return (
-    <div className="zt" style={{ '--bleu': BLEU }}>
+    <div className={`zt${clair ? ' zt--clair' : ''}`} style={{ '--bleu': BLEU, '--accent-texte': accentTexte }}>
       <canvas className="zt-toile" ref={toileRef} aria-label="Salle des projets : faites défiler pour tourner, cliquez sur un écran pour l'ouvrir" />
       <div className="zt-voile" style={{ opacity: voile }} aria-hidden="true" />
 
@@ -409,6 +416,7 @@ function Zootrope({ projets, accent }) {
         <button type="button" className="zt-lien" onClick={() => navigate('/experience', { state: { skipGreeting: true } })}>← Retour</button>
         <span className="zt-logo">&lt;<span>/DevJ</span>&gt; <em>Projets</em></span>
         <div className="zt-tete__droite">
+          <button type="button" className="zt-lien zt-mode" onClick={basculerMode} aria-label={clair ? 'Passer en mode sombre' : 'Passer en mode clair'}><span aria-hidden="true">{clair ? '☾' : '☀'}</span><b>{clair ? 'Sombre' : 'Clair'}</b></button>
           <span className="zt-compteur">{String(n).padStart(2, '0')} <i>projets</i></span>
           <button type="button" className="zt-lien" onClick={() => setIndexOuvert((v) => !v)} aria-expanded={indexOuvert}>Index</button>
         </div>
@@ -480,13 +488,16 @@ function Zootrope({ projets, accent }) {
 
 export default function ProjetsZootrope() {
   const { projets: donnees, chargement } = usePortfolioData([])
-  const { theme, getThemeEffectif } = utiliserTheme()
+  const { theme, mode, getThemeEffectif, toggleMode } = utiliserTheme()
   const eff = getThemeEffectif ? getThemeEffectif() : theme
+  const clair = mode === 'light'
+  // accent vif pour la 3D (lueurs), accent lisible pour les textes (foncé en mode clair)
   const accent = eff?.accentVif || theme?.accent || '#2f6bff'
+  const accentTexte = eff?.accent || accent
   const projets = useMemo(() => donnees.map((p) => ({ ...p, tags: Array.isArray(p.tags) ? p.tags : p.tags ? Object.values(p.tags) : [] })), [donnees])
   const [repli] = useState(() => (typeof window !== 'undefined' && (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !webglDispo())))
   if (repli) return <ProjetsFull />
-  if (chargement && !projets.length) return <div className="zt zt--attente"><p>Chargement des projets…</p></div>
+  if (chargement && !projets.length) return <div className={`zt zt--attente${clair ? ' zt--clair' : ''}`}><p>Chargement des projets…</p></div>
   if (!projets.length) return <ProjetsFull />
-  return <Zootrope projets={projets} accent={accent} />
+  return <Zootrope projets={projets} accent={accent} accentTexte={accentTexte} clair={clair} basculerMode={() => toggleMode()} />
 }
