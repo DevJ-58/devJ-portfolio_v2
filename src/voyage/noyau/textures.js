@@ -28,6 +28,9 @@ export function creerChargeur({ fond = '#0b0f19', encre = '#f2f0ec' } = {}) {
       textures.add(t)
       if (url) {
         chargeur.load(url, (img) => {
+          // la texture de secours est peut-être déjà sur le GPU à une autre taille :
+          // on libère son stockage (immuable) pour qu'il soit réalloué à la taille de l'image
+          t.dispose()
           t.image = img
           t.userData.aspect = img.width / img.height
           t.userData.chargee = true

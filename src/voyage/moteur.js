@@ -76,7 +76,8 @@ export function creerMoteur({ toile, mondes: fabriques, donnees, accent, clair, 
   window.addEventListener('resize', taille)
 
   let indexPrec = -1, uPrec = -1, choc = 0, vise = null, raf = 0, dernier = performance.now(), arret = false
-  const respiration = new THREE.Vector3()
+  const respiration = new THREE.Vector3(), local = new THREE.Vector3()
+  const plan = new THREE.Plane(), plans = [plan], normale = new THREE.Vector3()
 
   const image = (now) => {
     raf = requestAnimationFrame(image)
@@ -102,17 +103,36 @@ export function creerMoteur({ toile, mondes: fabriques, donnees, accent, clair, 
     const approche = clamp01((u - DEBUT_APPROCHE) / (1 - DEBUT_APPROCHE))
     monde.mettreAJour({ t, dt, u, approche, souris: sourisL, camera, clair: ctx.clair })
 
+    // déjà passée de l'autre côté de la porte : on est dans le monde suivant
+    monde.porte.updateMatrixWorld()
+    const traversee = approche > 0 && monde.porte.worldToLocal(local.copy(camera.position)).z < 0
+
     // visée
     rayon.setFromCamera(sourisL, camera)
-    const v = monde.viser(rayon)
+    const v = traversee ? null : monde.viser(rayon)
     if ((v?.donnee || null) !== (vise?.donnee || null)) { vise = v; rappels.surVise?.(v) }
+
+    if (traversee) {
+      cameraDeSortie(camera, monde.porte, suivant.entree, cameraB)
+      if (suivant !== monde) suivant.mettreAJour({ t, dt, u: 0, approche: 0, souris: sourisL, camera: cameraB, clair: ctx.clair })
+      renderer.setRenderTarget(rtScene); renderer.render(suivant.scene, cameraB)
+      post.rendre(rtScene.texture, { temps: t, choc, vitesse: r.vitesse })
+      choc *= Math.exp(-dt * 3.5)
+      return
+    }
 
     // le monde suivant, vu à travers la porte
     if (visible(monde.porte, camera)) {
       cameraDeSortie(camera, monde.porte, suivant.entree, cameraB)
       if (suivant !== monde) suivant.mettreAJour({ t, dt, u: 0, approche: 0, souris: sourisL, camera: cameraB, clair: ctx.clair })
       monde.porte.visible = false
+      // ce qui se trouve derrière l'entrée du monde suivant ne doit pas boucher la vue
+      suivant.entree.updateMatrixWorld()
+      normale.set(0, 0, -1).transformDirection(suivant.entree.matrixWorld)
+      plan.setFromNormalAndCoplanarPoint(normale, suivant.entree.getWorldPosition(local))
+      renderer.clippingPlanes = plans
       renderer.setRenderTarget(rtPorte); renderer.render(suivant.scene, cameraB)
+      renderer.clippingPlanes = []
       monde.porte.visible = true
       const pu = monde.porte.material.uniforms; pu.temps.value = t; pu.approche.value = approche
     }
