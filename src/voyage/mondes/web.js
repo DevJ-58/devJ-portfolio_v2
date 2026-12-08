@@ -44,7 +44,7 @@ export function creerMondeWeb(ctx) {
     const m = new THREE.Mesh(geo, mat)
     const a = (c / COL) * Math.PI * 2, y = 0.6 + r * (HT + 0.15)
     m.position.set(Math.sin(a) * R, y, -Math.cos(a) * R); m.lookAt(0, y, 0)
-    m.userData = { base: m.position.clone(), k, tex, fenetre, pop: 0, phase: c * 1.3 + r * 2.1, vit: 0.05 + ((c * 7 + r * 3) % 5) * 0.012 }
+    m.userData = { base: m.position.clone(), rotZ: m.rotation.z, k, tex, fenetre, pop: 0, phase: c * 1.3 + r * 2.1, vit: 0.05 + ((c * 7 + r * 3) % 5) * 0.012 }
     mur.add(m); tuiles.push(m)
   }
 
@@ -112,7 +112,7 @@ export function creerMondeWeb(ctx) {
         d.pop += ((m === vise ? 1 : 0) - d.pop) * k
         m.position.copy(d.base).multiplyScalar(1 - d.pop * 0.08)
         m.scale.setScalar(1 + d.pop * 0.16)
-        m.rotation.z = 0
+        m.rotation.z = d.rotZ // lookAt peut donner (π, θ, π) : garder son z d'origine
         // le mur s'ouvre autour de la porte
         if (approche > 0) {
           mondeP.copy(m.position).applyAxisAngle(axeY, mur.rotation.y)
@@ -122,7 +122,7 @@ export function creerMondeWeb(ctx) {
           ecart.normalize().multiplyScalar(force); ecart.z = -force * 0.5
           ecart.applyAxisAngle(axeY, -mur.rotation.y)
           m.position.add(ecart)
-          m.rotation.z = ((d.phase % 2) - 1) * Math.min(0.6, force * 0.12)
+          m.rotation.z = d.rotZ + ((d.phase % 2) - 1) * Math.min(0.6, force * 0.12)
         }
         const eteint = (clair ? 0.85 : 1) * (1 - approche * 0.65) * (vise && m !== vise ? 0.6 : 1)
         m.material.color.setScalar(d.tex ? eteint : eteint * 0.15)

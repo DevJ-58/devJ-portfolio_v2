@@ -1,0 +1,65 @@
+// Vidéo de démonstration du voyage, image par image sur une horloge virtuelle
+// (le rendu logiciel est trop lent pour filmer en temps réel).
+// Usage : serveur Vite sur le port 3100, puis
+//   node outils/voyage/demo.cjs videos/voyage-jalon-1.mp4
+const { chromium } = require('playwright')
+const { execFileSync } = require('child_process')
+const fs = require('fs')
+const os = require('os')
+const path = require('path')
+
+const SORTIE = path.resolve(process.argv[2] || 'videos/voyage-jalon-1.mp4')
+const IPS = 30, L = 1280, H = 720
+const images = fs.mkdtempSync(path.join(os.tmpdir(), 'voyage-demo-'))
+
+const s = (v) => ({ stringValue: v }), n = (v) => ({ integerValue: String(v) })
+const NOMS = ['axis-portfolio', 'techpulse', 'zikmuci', 'klb-restaurant', 'technovore', 'action-verite', 'habitia', 'devpeek', 'garo', 'sige', 'lmdz', 'team-innovation']
+const PROJETS = NOMS.map((t, i) => ({ name: `x/projets_portfolio/p${i}`, fields: { titre: s(t), type: s(['frontend', 'fullstack', 'ia', 'impact'][i % 4]), img: s(`/asset/projets/${t}.webp`), desc: s('Description du projet.'), ordre: n(i) } }))
+
+// le scénario : [début (s), fin (s), action par image]
+const lisse = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k) }
+const SCENARIO = { duree: 50 }
+// vitesse de poussée (longueur de voyage par seconde) selon le temps
+const vitesse = (t) => (t < 3 ? 0 : t < 12 ? 0.05 : t < 17 ? 0.11 : t < 28 ? 0.045 : t < 34 ? 0.1 : t < 40 ? 0.03 : 0)
+// la souris : un survol dans chaque monde
+const souris = (t) => {
+  if (t > 7 && t < 11) { const k = lisse(7, 8.5, t); return [L * (0.5 - 0.22 * k), H * (0.5 - 0.06 * k)] }
+  if (t > 21 && t < 26) { const k = lisse(21, 22.5, t); return [L * (0.5 - 0.2 * k), H * 0.48] }
+  return [L * 0.5, H * 0.5]
+}
+
+;(async () => {
+  const navigateur = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+  const ctx = await navigateur.newContext({ viewport: { width: L, height: H } })
+  await ctx.route('**/firestore.googleapis.com/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(r.request().url().includes('/projets_portfolio') ? { documents: PROJETS } : {}) }))
+  await ctx.addInitScript(() => {
+    let maintenant = 0, id = 0
+    const file = new Map()
+    performance.now = () => maintenant
+    window.requestAnimationFrame = (cb) => { file.set(++id, cb); return id }
+    window.cancelAnimationFrame = (i) => { file.delete(i) }
+    window.__pas = (dt) => { maintenant += dt; const cbs = [...file.values()]; file.clear(); cbs.forEach((cb) => cb(maintenant)) }
+  })
+  const page = await ctx.newPage()
+  await page.goto('http://localhost:3100/portfolio')
+  await page.waitForFunction(() => window.__voyage, null, { timeout: 20000 })
+  // laisser les images arriver avant de filmer
+  for (let k = 0; k < 40; k++) { await page.evaluate(() => window.__pas(50)); await new Promise((r) => setTimeout(r, 60)) }
+
+  const total = SCENARIO.duree * IPS
+  let clair = false
+  for (let f = 0; f < total; f++) {
+    const t = f / IPS
+    const [x, y] = souris(t)
+    await page.mouse.move(x, y)
+    if (!clair && t >= 42) { await page.click('.vy-liens button:nth-child(2)'); clair = true }
+    await page.evaluate((d) => { window.__voyage.pousser(d); window.__pas(1000 / 30) }, vitesse(t) / IPS)
+    await page.screenshot({ path: path.join(images, `${String(f).padStart(5, '0')}.jpg`), type: 'jpeg', quality: 88 })
+    if (f % 150 === 0) console.log(`${t.toFixed(0)} s`, await page.evaluate(() => window.__voyage.etat))
+  }
+  await navigateur.close()
+  fs.mkdirSync(path.dirname(SORTIE), { recursive: true })
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(IPS), '-i', path.join(images, '%05d.jpg'), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '20', '-movflags', '+faststart', SORTIE])
+  fs.rmSync(images, { recursive: true, force: true })
+  console.log('vidéo :', SORTIE)
+})()

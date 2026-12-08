@@ -75,6 +75,7 @@ export function creerMoteur({ toile, mondes: fabriques, donnees, accent, clair, 
   taille()
   window.addEventListener('resize', taille)
 
+  const etat = { index: 0, u: 0, tours: 0 }
   let indexPrec = -1, uPrec = -1, choc = 0, vise = null, raf = 0, dernier = performance.now(), arret = false
   const respiration = new THREE.Vector3(), local = new THREE.Vector3()
   const plan = new THREE.Plane(), plans = [plan], normale = new THREE.Vector3()
@@ -86,6 +87,7 @@ export function creerMoteur({ toile, mondes: fabriques, donnees, accent, clair, 
     sourisL.lerp(souris, 1 - Math.exp(-dt * 4))
     const r = progression.avancer(dt)
     const { index, u } = decouper(r.pos, mondes)
+    etat.index = index; etat.u = u; etat.tours = r.tours
     const monde = mondes[index], suivant = mondes[(index + 1) % mondes.length]
     if (index !== indexPrec) { if (indexPrec !== -1) choc = 1; indexPrec = index; uPrec = -1 }
     if (Math.abs(u - uPrec) > 0.004) { uPrec = u; rappels.surMonde?.(index, u) }
@@ -154,9 +156,10 @@ export function creerMoteur({ toile, mondes: fabriques, donnees, accent, clair, 
     pousser(delta) { progression.pousser(delta) },
     allerAuMonde(i) { progression.aller(debuts[i] + mondes[i].longueur * 0.08) },
     definirMode(c) { ctx.clair = c; mondes.forEach((m) => m.appliquerMode(c)) },
-    definirSouris(x, y) { souris.set(x, y) },
+    definirSouris(x, y, immediat = false) { souris.set(x, y); if (immediat) sourisL.set(x, y) },
     cliquer() { if (vise) rappels.surClic?.(vise); return vise },
     get longueur() { return longueur },
+    get etat() { return { ...etat } },
     liberer() {
       arret = true
       cancelAnimationFrame(raf)

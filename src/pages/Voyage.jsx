@@ -94,6 +94,7 @@ function Voyage({ projets, creations, competences, eff, clair, accent, accentTex
       },
     })
     moteurRef.current = moteur
+    if (import.meta.env.DEV) window.__voyage = moteur // crochet pour outils/voyage/verifier.cjs
     return () => { moteur.liberer(); moteurRef.current = null }
     // le voyage est construit une fois ; le mode est appliqué à chaud plus bas
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -129,10 +130,11 @@ function Voyage({ projets, creations, competences, eff, clair, accent, accentTex
       if (!depart) return
       const bouge = Math.hypot(e.clientX - depart.x, e.clientY - depart.y)
       depart = null
-      if (bouge < 6) {
-        if (e.pointerType !== 'mouse') moteurRef.current?.definirSouris((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1)
-        moteurRef.current?.cliquer()
-      }
+      if (bouge >= 6) return
+      if (e.pointerType === 'mouse') { moteurRef.current?.cliquer(); return }
+      // au doigt, rien n'était visé : on vise le point touché, on laisse une image se faire, puis on clique
+      moteurRef.current?.definirSouris((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1, true)
+      requestAnimationFrame(() => requestAnimationFrame(() => moteurRef.current?.cliquer()))
     }
     window.addEventListener('wheel', surMolette, { passive: false })
     window.addEventListener('keydown', surClavier)

@@ -53,6 +53,7 @@
   backdrop-filter: blur(8px); opacity: 0; transition: opacity 0.2s; will-change: transform;
 }
 .vy-etiquette.est-visible { opacity: 1; }
+@media (hover: none) { .vy-etiquette { display: none; } } /* au doigt, toucher ouvre directement */
 .vy-etiquette span { display: inline-flex; align-items: center; gap: 7px; font: 400 0.62rem/1 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--pale); }
 .vy-etiquette span i { width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
 .vy-etiquette strong { font: 400 1.25rem/1.1 var(--serif); letter-spacing: -0.01em; }
