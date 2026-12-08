@@ -115,7 +115,9 @@ export function creerMoteur({ toile, mondes: fabriques, donnees, accent, clair, 
     if (traversee) {
       cameraDeSortie(camera, monde.porte, suivant.entree, cameraB)
       if (suivant !== monde) suivant.mettreAJour({ t, dt, u: 0, approche: 0, souris: sourisL, camera: cameraB, clair: ctx.clair })
+      suivant.porte.visible = false // sa cible n'est pas à jour pendant le passage
       renderer.setRenderTarget(rtScene); renderer.render(suivant.scene, cameraB)
+      suivant.porte.visible = true
       post.rendre(rtScene.texture, { temps: t, choc, vitesse: r.vitesse })
       choc *= Math.exp(-dt * 3.5)
       return
@@ -131,7 +133,9 @@ export function creerMoteur({ toile, mondes: fabriques, donnees, accent, clair, 
       normale.set(0, 0, -1).transformDirection(suivant.entree.matrixWorld)
       plan.setFromNormalAndCoplanarPoint(normale, suivant.entree.getWorldPosition(local))
       renderer.clippingPlanes = plans
+      suivant.porte.visible = false // elle lirait la cible qu'on est en train d'écrire
       renderer.setRenderTarget(rtPorte); renderer.render(suivant.scene, cameraB)
+      suivant.porte.visible = true
       renderer.clippingPlanes = []
       monde.porte.visible = true
       const pu = monde.porte.material.uniforms; pu.temps.value = t; pu.approche.value = approche
