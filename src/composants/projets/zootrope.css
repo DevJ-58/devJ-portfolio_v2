@@ -1,4 +1,4 @@
-/* ═══ /projets « zootrope » : scène 3D pilotée par le défilement ═══ */
+/* ═══ /projets « zootrope » : salle d'écrans : la molette tourne, la souris choisit ═══ */
 .zt {
   --serif: 'Fraunces', Georgia, serif;
   --mono: 'Space Mono', ui-monospace, monospace;
@@ -6,10 +6,10 @@
   --texte: #f2f0ec;
   --pale: rgba(242, 240, 236, 0.62);
   --bleu: #2f6bff;
-  position: relative; background: #03050a; color: var(--texte); font-family: var(--sans);
+  position: relative; height: 100vh; height: 100dvh; overflow: hidden; background: #03050a; color: var(--texte); font-family: var(--sans);
 }
 .zt--attente { min-height: 100vh; display: grid; place-items: center; font: 400 0.8rem/1 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--pale); }
-.zt-toile { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; }
+.zt-toile { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; touch-action: none; }
 .zt-voile { position: fixed; inset: 0; background: var(--bleu); pointer-events: none; mix-blend-mode: screen; }
 
 /* ── En-tête ── */
@@ -41,7 +41,7 @@
   font: 400 clamp(1.8rem, 4.4vw, 3.4rem)/1.04 var(--serif); letter-spacing: -0.02em; text-shadow: 0 6px 40px rgba(0, 0, 0, 0.9);
 }
 .zt-phrase em { font-style: italic; }
-.zt-aide { left: 50%; bottom: 28px; transform: translateX(-50%); margin: 0; font: 400 0.68rem/1 var(--mono); letter-spacing: 0.2em; text-transform: uppercase; color: var(--pale); }
+.zt-aide { left: clamp(16px, 4vw, 56px); bottom: 34px; margin: 0; font: 400 0.68rem/1 var(--mono); letter-spacing: 0.2em; text-transform: uppercase; color: var(--pale); }
 .zt-aide span { display: inline-block; animation: zt-flotte 1.6s ease-in-out infinite; }
 @keyframes zt-flotte { 50% { transform: translateY(5px); } }
 
@@ -66,10 +66,30 @@
 .zt-bouton--plein { background: var(--texte); color: #03050a; border-color: var(--texte); }
 .zt-bouton--plein:hover { background: #fff; }
 
-/* ── Conclusion ── */
-.zt-fin { position: fixed; inset: 0; z-index: 6; display: grid; place-content: center; justify-items: center; gap: 26px; text-align: center; padding: 0 20px; background: rgba(3, 5, 10, 0.62); }
-.zt-fin h2 { margin: 0; font: 400 clamp(2.4rem, 7vw, 5.6rem)/1 var(--serif); letter-spacing: -0.03em; text-shadow: 0 10px 60px rgba(0, 0, 0, 0.9); }
-.zt-fin h2 em { font-style: italic; color: var(--bleu); }
+/* ── Passer l'intro ── */
+.zt-passer { position: fixed; z-index: 6; right: clamp(16px, 3vw, 40px); bottom: 26px; background: none; border: 0; cursor: pointer; color: var(--pale); font: 400 0.68rem/1 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; }
+.zt-passer:hover { color: var(--texte); }
+
+/* ── Étiquette qui suit la souris ── */
+.zt-etiquette {
+  position: fixed; left: 0; top: 0; z-index: 7; pointer-events: none; display: grid; gap: 6px; max-width: 280px;
+  padding: 12px 14px; border-radius: 12px; background: rgba(3, 5, 10, 0.82); border: 1px solid rgba(242, 240, 236, 0.16); backdrop-filter: blur(8px);
+  opacity: 0; transition: opacity 0.2s; will-change: transform;
+}
+.zt-etiquette.est-visible { opacity: 1; }
+.zt-etiquette span { display: inline-flex; align-items: center; gap: 7px; font: 400 0.62rem/1 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--pale); }
+.zt-etiquette span i { width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+.zt-etiquette strong { font: 400 1.25rem/1.1 var(--serif); letter-spacing: -0.01em; }
+.zt-etiquette em { font: 400 0.6rem/1 var(--mono); font-style: normal; letter-spacing: 0.14em; text-transform: uppercase; color: var(--bleu); }
+
+/* ── Appel discret vers AXIS ── */
+.zt-appel {
+  position: fixed; z-index: 6; right: clamp(16px, 3vw, 40px); bottom: 22px; cursor: pointer; padding: 11px 18px; border-radius: 999px;
+  background: rgba(3, 5, 10, 0.55); border: 1px solid rgba(242, 240, 236, 0.22); color: var(--pale); backdrop-filter: blur(8px);
+  font: 400 0.64rem/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; transition: border-color 0.3s, color 0.3s;
+}
+.zt-appel b { font-weight: 400; color: var(--texte); margin-left: 6px; }
+.zt-appel:hover { border-color: var(--bleu); color: var(--texte); }
 
 /* ── Index ── */
 .zt-index {
@@ -90,4 +110,8 @@
   .zt-logo em { display: none; }
   .zt-fiche { bottom: 22px; }
   .zt-fiche__desc { -webkit-line-clamp: 3; }
+  .zt-aide { left: 50%; bottom: 76px; transform: translateX(-50%); white-space: nowrap; font-size: 0.6rem; letter-spacing: 0.14em; }
+  .zt-appel { left: 50%; right: auto; transform: translateX(-50%); white-space: nowrap; }
+  .zt-appel span { display: none; }
+  .zt-appel b::before { content: 'Votre projet ? '; color: var(--pale); }
 }

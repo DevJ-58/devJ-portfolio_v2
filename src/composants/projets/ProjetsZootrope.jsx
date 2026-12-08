@@ -7,12 +7,11 @@ import ProjectDetailOverlay from '@/composants/ui/projets3d/ProjectDetailOverlay
 import ProjetsFull from '@/composants/ProjetsFull'
 import './zootrope.css'
 
-// /projets « zootrope » : une scène 3D pilotée par le défilement.
-// 1. Un tambour d'écrans (les captures des projets) vu de face, comme un tunnel.
-// 2. La caméra plonge dans le tunnel jusqu'à un sol bleu lumineux.
-// 3. Une salle circulaire tapissée d'écrans, une silhouette au centre :
-//    chaque cran de défilement fait tourner le mur et amène un projet au premier plan.
-// 4. Fin : « votre projet, prochain sur le mur ».
+// /projets « zootrope » : une scène 3D en une seule page, sans long défilement.
+// 1. Introduction automatique : plongée dans un tunnel d'écrans (passable).
+// 2. Une salle circulaire tapissée d'écrans, une silhouette au centre.
+//    La molette (ou le glisser) fait seulement tourner le mur ;
+//    le survol met un écran en avant, le clic le sort du mur et ouvre sa fiche.
 // Repli sur l'ancienne grille si l'utilisateur réduit les animations ou sans WebGL.
 
 const CATEGORIES = {
@@ -22,10 +21,6 @@ const CATEGORIES = {
   impact: { label: 'Impact social', color: '#EF9F27' },
 }
 // La couleur de la scène suit le thème du portfolio (accent vif)
-// Découpage du défilement (0 → 1)
-const P_TUNNEL = 0.2 // fin de la plongée dans le tunnel
-const P_SALLE = 0.27 // arrivée dans la salle
-const P_FIN = 0.93 // début de la conclusion
 const clamp01 = (x) => Math.min(1, Math.max(0, x))
 const lisse = (x) => { const t = clamp01(x); return t * t * (3 - 2 * t) }
 const entre = (p, a, b) => clamp01((p - a) / (b - a))
@@ -62,15 +57,19 @@ function textureHalo(couleur) {
 function Zootrope({ projets, accent }) {
   const BLEU = accent
   const navigate = useNavigate()
-  const hoteRef = useRef(null)
   const toileRef = useRef(null)
-  const etat = useRef({ p: 0, pLisse: 0, vitesse: 0 })
-  const [phase, setPhase] = useState({ p: 0, k: -1, u: 0 })
+  const etiquetteRef = useRef(null)
+  const api = useRef({}) // fonctions exposées par la scène (choisir, fermer, passer l'intro)
+  const [phase, setPhase] = useState('intro') // 'intro' puis 'salle'
+  const [introP, setIntroP] = useState(0)
+  const [survole, setSurvole] = useState(-1)
+  const [choisi, setChoisi] = useState(-1)
+  const [ficheVisible, setFicheVisible] = useState(false)
   const [indexOuvert, setIndexOuvert] = useState(false)
   const [detail, setDetail] = useState(null)
+  const [tactile] = useState(() => typeof window !== 'undefined' && window.matchMedia('(hover: none)').matches)
   const n = projets.length
 
-  // ── Scène 3D
   useEffect(() => {
     const toile = toileRef.current
     if (!toile || !n) return
@@ -79,12 +78,11 @@ function Zootrope({ projets, accent }) {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, mobile ? 1.5 : 1.75))
     renderer.outputColorSpace = THREE.SRGBColorSpace
     renderer.toneMapping = THREE.ACESFilmicToneMapping
-
     const camera = new THREE.PerspectiveCamera(60, 1, 0.05, 200)
     const charges = []
     const aJeter = []
 
-    // Textures des projets (chargées en arrière-plan, secours en attendant)
+    // ── Textures des projets (secours sobre en attendant l'image)
     const loader = new THREE.TextureLoader(); loader.setCrossOrigin('anonymous')
     const tex = projets.map((p) => {
       const secours = textureTitre(p.titre || 'Projet', CATEGORIES[p.type]?.color || BLEU)
@@ -101,25 +99,21 @@ function Zootrope({ projets, accent }) {
       aJeter.push(secours)
       return entree
     })
-    // Chaque matériau d'écran suit la texture de son projet (et peut défiler si l'image est haute)
-    const materiaux = []
-    const materiauEcran = (k, aspectPlan) => {
+    const materiauEcran = (k) => {
       const m = new THREE.MeshBasicMaterial({ map: tex[k].tex, side: THREE.DoubleSide, toneMapped: false })
       const regler = () => {
         const e = tex[k]
         const t = e.tex.clone(); t.needsUpdate = true
-        t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping
-        const r = Math.min(1, e.aspect / aspectPlan)
+        const r = Math.min(1, e.aspect / 1.6)
         t.repeat.set(1, r); t.offset.set(0, 1 - r)
         if (m.map && m.map !== e.tex) m.map.dispose?.()
-        m.map = t; m.userData.r = r; m.needsUpdate = true
+        m.map = t; m.needsUpdate = true
       }
       regler(); charges.push(regler)
-      materiaux.push(m)
       return m
     }
 
-    // ── 1. Le tunnel (tambour d'écrans)
+    // ── 1. Le tunnel (tambour d'écrans) : l'introduction
     const tunnel = new THREE.Scene()
     tunnel.background = new THREE.Color('#03050a')
     tunnel.fog = new THREE.Fog('#03050a', 6, 30)
@@ -131,7 +125,7 @@ function Zootrope({ projets, accent }) {
       const g = new THREE.Group(); g.position.z = -i * PAS
       for (let j = 0; j < PAR_ANNEAU; j += 1) {
         const a = (j / PAR_ANNEAU) * Math.PI * 2
-        const mesh = new THREE.Mesh(geoT, materiauEcran(idx % n, 1.6)); idx += 1
+        const mesh = new THREE.Mesh(geoT, materiauEcran(idx % n)); idx += 1
         mesh.position.set(Math.cos(a) * RAYON, Math.sin(a) * RAYON, 0)
         mesh.lookAt(0, 0, 0); mesh.rotateZ(Math.PI / 2)
         g.add(mesh)
@@ -151,33 +145,31 @@ function Zootrope({ projets, accent }) {
     const mur = new THREE.Group(); salle.add(mur)
     const R = 8.2, COLONNES = mobile ? 16 : 22, RANGS = 4, LT = (2 * Math.PI * R / COLONNES) * 0.9, HT = LT / 1.6
     const geoS = new THREE.PlaneGeometry(LT, HT)
-    // le projet k occupe la colonne ancre(k) ; les autres colonnes mélangent les projets
     const ancre = (k) => Math.round((k * COLONNES) / n) % COLONNES
     const projetColonne = new Array(COLONNES).fill(-1)
     for (let k = 0; k < n; k += 1) projetColonne[ancre(k)] = k
+    const tuiles = []
     for (let c = 0; c < COLONNES; c += 1) {
       const a = (c / COLONNES) * Math.PI * 2
       for (let r = 0; r < RANGS; r += 1) {
         const k = projetColonne[c] >= 0 && (r === 1 || r === 2) ? projetColonne[c] : (c * 3 + r * 5) % n
-        const mesh = new THREE.Mesh(geoS, materiauEcran(k, 1.6))
+        const mesh = new THREE.Mesh(geoS, materiauEcran(k))
         const y = 0.75 + r * (HT + 0.16)
         mesh.position.set(Math.sin(a) * R, y, -Math.cos(a) * R)
         mesh.lookAt(0, y, 0)
-        mur.add(mesh)
+        mesh.userData = { k, colonne: c, rang: r, base: mesh.position.clone(), pop: 0, lum: 1 }
+        mur.add(mesh); tuiles.push(mesh)
       }
     }
-    // sol bleu lumineux et cercle
     const sol = new THREE.Mesh(new THREE.CircleGeometry(7.6, 96), new THREE.MeshBasicMaterial({ map: halo, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))
     sol.rotation.x = -Math.PI / 2; sol.position.y = 0.01; salle.add(sol)
     const cercle = new THREE.Mesh(new THREE.RingGeometry(2.6, 2.63, 128), new THREE.MeshBasicMaterial({ color: new THREE.Color(BLEU).lerp(new THREE.Color('#ffffff'), 0.45), transparent: true, opacity: 0.35 }))
     cercle.rotation.x = -Math.PI / 2; cercle.position.y = 0.02; salle.add(cercle)
-    // poussière lumineuse
     const pts = new Float32Array(600 * 3)
     for (let i = 0; i < 600; i += 1) { const a = Math.random() * Math.PI * 2, d = Math.random() * 7.5; pts[i * 3] = Math.cos(a) * d; pts[i * 3 + 1] = Math.random() * 7; pts[i * 3 + 2] = Math.sin(a) * d }
     const geoP = new THREE.BufferGeometry(); geoP.setAttribute('position', new THREE.BufferAttribute(pts, 3))
     const poussiere = new THREE.Points(geoP, new THREE.PointsMaterial({ color: new THREE.Color(BLEU).lerp(new THREE.Color('#ffffff'), 0.5), size: 0.025, transparent: true, opacity: 0.6 }))
     salle.add(poussiere)
-    // la silhouette au centre (dos à la caméra)
     const noir = new THREE.MeshBasicMaterial({ color: '#05060a' })
     const silhouette = new THREE.Group()
     const corps = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.62, 6, 16), noir); corps.position.y = 1.22
@@ -189,11 +181,48 @@ function Zootrope({ projets, accent }) {
     silhouette.add(corps, tete, jambeG, jambeD, brasG, brasD)
     silhouette.position.z = -1.3; silhouette.scale.setScalar(0.82)
     salle.add(silhouette)
-    // l'écran vedette (le projet au premier plan)
-    const geoV = new THREE.PlaneGeometry(1.6, 1)
-    const vedettes = projets.map((_, k) => { const m = new THREE.Mesh(geoV, materiauEcran(k, 1.6)); m.visible = false; salle.add(m); return m })
-    const cadre = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1), new THREE.MeshBasicMaterial({ color: '#dfe7ff', transparent: true, opacity: 0.9 }))
+    // l'écran ouvert : il quitte le mur et se pose devant le visiteur
+    const vedette = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false }))
+    vedette.visible = false; salle.add(vedette)
+    const cadre = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1), new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide }))
     cadre.visible = false; salle.add(cadre)
+
+    // ── État de l'interaction
+    const S = {
+      debut: performance.now(), intro: 0, salle: false,
+      rot: 0, rotCible: 0, derniereAction: performance.now(),
+      souris: new THREE.Vector2(9, 9), sourisEcran: { x: 0, y: 0 }, survol: null,
+      choisi: null, selP: 0, selSens: 0, depart: { pos: new THREE.Vector3(), quat: new THREE.Quaternion() },
+      glisse: null,
+    }
+    const DUREE_INTRO = 4.6
+    const portrait = () => camera.aspect < 0.8
+    const posVedette = () => new THREE.Vector3(0, portrait() ? 2.7 : 2.35, portrait() ? -2.6 : -3.2)
+    const largeurVedette = () => (portrait() ? 3.2 : 4.6)
+
+    const choisir = (tuile) => {
+      if (!tuile) return
+      S.choisi = tuile
+      tuile.updateWorldMatrix(true, false)
+      tuile.getWorldPosition(S.depart.pos); tuile.getWorldQuaternion(S.depart.quat)
+      vedette.material.map = tuile.material.map; vedette.material.needsUpdate = true
+      cadre.material.color.set(CATEGORIES[projets[tuile.userData.k].type]?.color || BLEU)
+      S.selSens = 1
+      setChoisi(tuile.userData.k); setSurvole(-1)
+      toile.style.cursor = ''
+    }
+    const fermer = () => { if (S.choisi) S.selSens = -1; setFicheVisible(false) }
+    const passerIntro = () => { if (!S.salle) S.debut = performance.now() - DUREE_INTRO * 0.86 * 1000 }
+    const tournerVers = (k) => {
+      // amène la colonne du projet k devant, par le plus court chemin, puis l'ouvre
+      const cible = (ancre(k) / COLONNES) * Math.PI * 2
+      let d = cible - S.rotCible
+      d = ((d + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI
+      S.rotCible += d; S.derniereAction = performance.now()
+      const tuile = tuiles.find((t) => t.userData.colonne === ancre(k) && t.userData.rang === 1)
+      setTimeout(() => choisir(tuile), 900)
+    }
+    api.current = { fermer, passerIntro, tournerVers }
 
     // ── Taille
     const taille = () => {
@@ -204,147 +233,201 @@ function Zootrope({ projets, accent }) {
     }
     taille(); window.addEventListener('resize', taille)
 
-    // ── Défilement
-    const lireDefilement = () => {
-      const max = document.documentElement.scrollHeight - window.innerHeight
-      etat.current.p = max > 0 ? window.scrollY / max : 0
+    // ── Entrées : molette = rotation ; glisser = rotation ; survol = mise en avant ; clic = ouverture
+    const molette = (e) => {
+      e.preventDefault()
+      if (!S.salle) { passerIntro(); return }
+      if (S.choisi) return
+      const d = (e.deltaMode === 1 ? 30 : 1) * (Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX)
+      S.rotCible += d * 0.0014
+      S.derniereAction = performance.now()
     }
-    lireDefilement(); window.addEventListener('scroll', lireDefilement, { passive: true })
-
-    const souris = { x: 0, y: 0 }
-    const bouge = (e) => { souris.x = (e.clientX / window.innerWidth) * 2 - 1; souris.y = (e.clientY / window.innerHeight) * 2 - 1 }
+    const versNdc = (e) => { S.souris.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1); S.sourisEcran = { x: e.clientX, y: e.clientY } }
+    const bas = (e) => { versNdc(e); S.glisse = { x: e.clientX, depart: S.rotCible, bouge: false } }
+    const bouge = (e) => {
+      versNdc(e)
+      const el = etiquetteRef.current
+      if (el) el.style.transform = `translate(${e.clientX + 18}px, ${e.clientY + 18}px)`
+      if (S.glisse && S.salle && !S.choisi && (e.buttons || e.pointerType === 'touch')) {
+        const dx = e.clientX - S.glisse.x
+        if (Math.abs(dx) > 6) S.glisse.bouge = true
+        if (S.glisse.bouge) { S.rotCible = S.glisse.depart - dx * 0.004; S.derniereAction = performance.now() }
+      }
+    }
+    const haut = (e) => {
+      versNdc(e)
+      const g = S.glisse; S.glisse = null
+      if (g && g.bouge) return
+      if (!S.salle) { passerIntro(); return }
+      if (S.choisi) { if (S.selP > 0.95 && !surVedette()) fermer(); return }
+      const t = viser()
+      if (t) choisir(t)
+    }
+    const quitte = () => { S.souris.set(9, 9) }
+    window.addEventListener('wheel', molette, { passive: false })
+    toile.addEventListener('pointerdown', bas)
     window.addEventListener('pointermove', bouge)
+    toile.addEventListener('pointerup', haut)
+    toile.addEventListener('pointerleave', quitte)
 
-    let raf = 0, dernier = performance.now(), dernierEtat = ''
+    const rayon = new THREE.Raycaster()
+    const viser = () => { rayon.setFromCamera(S.souris, camera); const h = rayon.intersectObjects(tuiles, false); return h.length ? h[0].object : null }
+    const surVedette = () => { rayon.setFromCamera(S.souris, camera); return rayon.intersectObject(vedette, false).length > 0 }
+
+    let raf = 0, dernier = performance.now()
     const cible = new THREE.Vector3()
+    const qIdentite = new THREE.Quaternion()
+    let dernierSurvol = -2, dernierIntro = -1
     const boucle = (now) => {
       raf = requestAnimationFrame(boucle)
       const dt = Math.min(0.05, (now - dernier) / 1000); dernier = now
-      const s = etat.current
-      const avant = s.pLisse
-      s.pLisse += (s.p - s.pLisse) * Math.min(1, dt * 6)
-      s.vitesse += ((s.pLisse - avant) / Math.max(dt, 0.001) - s.vitesse) * 0.2
-      const p = s.pLisse, t = now / 1000
-      const portrait = camera.aspect < 0.8
+      const t = now / 1000
+      S.intro = clamp01((now - S.debut) / 1000 / DUREE_INTRO)
+      const ip = Math.round(S.intro * 50) / 50
+      if (ip !== dernierIntro) { dernierIntro = ip; setIntroP(ip) }
+      if (!S.salle && S.intro >= 1) { S.salle = true; setPhase('salle') }
 
-      // écrans : le contenu défile avec le défilement de la page
-      for (const m of materiaux) {
-        const r = m.userData.r ?? 1
-        if (r < 1 && m.map) m.map.offset.y = (1 - r) * (0.5 + 0.5 * Math.sin(p * 18 + m.id * 0.7))
-      }
-
-      let k = -1, u = 0
-      if (p < P_SALLE - 0.02) {
-        // ── tunnel
-        const q = lisse(entre(p, 0, P_TUNNEL))
-        camera.fov = portrait ? 78 : 62
-        camera.position.set(souris.x * 0.25 * (1 - q), -souris.y * 0.18 * (1 - q), 5 - q * (ANNEAUX * PAS + 4))
+      if (S.intro < 0.74) {
+        // ── plongée dans le tunnel
+        const q = lisse(S.intro / 0.72)
+        camera.fov = portrait() ? 78 : 62
+        camera.position.set(0, 0, 5 - q * (ANNEAUX * PAS + 4))
         camera.rotation.set(0, 0, q * 0.9)
-        anneaux.forEach((g, i) => { g.rotation.z = i * 0.35 + (i % 2 ? 1 : -1) * (t * 0.04 + p * 3.5) })
+        anneaux.forEach((g, i) => { g.rotation.z = i * 0.35 + (i % 2 ? 1 : -1) * (t * 0.05 + q * 1.4) })
         portail.scale.setScalar(1 + q * 0.6)
         camera.updateProjectionMatrix()
         renderer.render(tunnel, camera)
-      } else {
-        // ── salle : on arrive du dessus, puis on se pose derrière la silhouette
-        const arrivee = lisse(entre(p, P_SALLE - 0.02, P_SALLE + 0.05))
-        const sortie = lisse(entre(p, P_FIN, 1))
-        camera.fov = portrait ? 70 : 52
-        const recul = portrait ? 6.2 : 4.6
-        camera.position.set(souris.x * 0.3, 13 - arrivee * 11.1 + sortie * 2.6, 0.2 + arrivee * (recul - 0.2) + sortie * Math.min(2.4, R - 1 - recul))
-        cible.set(souris.x * -0.6, 0 + arrivee * 2.3 + sortie * 0.5, -arrivee * 8)
-        camera.lookAt(cible)
-        camera.updateProjectionMatrix()
-        // rotation du mur : le projet courant passe devant
-        const pp = entre(p, P_SALLE + 0.03, P_FIN)
-        const f = pp * n - 0.5
-        k = Math.min(n - 1, Math.max(0, Math.round(f)))
-        u = clamp01(pp * n - k)
-        const pos = Math.min(n - 1, Math.max(0, f))
-        const i0 = Math.floor(pos), i1 = Math.min(n - 1, i0 + 1)
-        const angle = ((ancre(i0) + (ancre(i1) - ancre(i0)) * lisse(pos - i0)) / COLONNES) * Math.PI * 2
-        mur.rotation.y = angle + Math.sin(t * 0.15) * 0.01
-        poussiere.rotation.y = t * 0.02
-        silhouette.rotation.y = Math.sin(t * 0.5) * 0.06
-        // l'écran vedette sort du mur, reste, puis y retourne
-        const sortieV = lisse(entre(u, 0.05, 0.3)) * (1 - lisse(entre(u, 0.78, 0.98))) * (1 - sortie)
-        vedettes.forEach((v, j) => { v.visible = j === k && sortieV > 0.001 })
-        const v = vedettes[k]
-        if (v && v.visible) {
-          const largeur = portrait ? 3.1 : 4.6
-          const z = -R + 0.3 + sortieV * (R - (portrait ? 3.4 : 3.6))
-          const y = 0.75 + 1.5 * (HT + 0.16) + sortieV * ((portrait ? 2.75 : 2.4) - (0.75 + 1.5 * (HT + 0.16)))
-          const ech = LT + (largeur - LT) * sortieV
-          v.position.set(0, y, z); v.scale.set(ech, ech, 1)
-          v.position.y += Math.sin(t * 0.8) * 0.02
-          cadre.visible = true; cadre.position.set(0, v.position.y, z - 0.03); cadre.scale.set(ech * 1.018, ech * 1.03, 1)
-          cadre.material.color.set(CATEGORIES[projets[k].type]?.color || '#dfe7ff')
-        } else cadre.visible = false
-        renderer.render(salle, camera)
+        return
       }
-      // l'interface suit (mise à jour limitée)
-      const cle = `${Math.round(p * 200)}|${k}|${Math.round(u * 20)}`
-      if (cle !== dernierEtat) { dernierEtat = cle; setPhase({ p, k, u }) }
+      // ── la salle
+      const arrivee = lisse((S.intro - 0.74) / 0.26)
+      const recul = portrait() ? 6.2 : 4.6
+      camera.fov = portrait() ? 70 : 52
+      const px = S.salle && !tactile ? S.souris.x : 0
+      const py = S.salle && !tactile ? S.souris.y : 0
+      camera.position.set(Math.max(-1, Math.min(1, px)) * 0.25, 13 - arrivee * 11.1 + Math.max(-1, Math.min(1, py)) * 0.1, 0.2 + arrivee * (recul - 0.2))
+      cible.set(Math.max(-1, Math.min(1, px)) * 0.5, arrivee * 2.3, -arrivee * 8)
+      camera.lookAt(cible)
+      camera.updateProjectionMatrix()
+
+      // rotation : molette ou glisser, sinon une lente dérive
+      if (S.salle && !S.choisi && now - S.derniereAction > 4000) S.rotCible += dt * 0.025
+      S.rot += (S.rotCible - S.rot) * Math.min(1, dt * 5)
+      mur.rotation.y = S.rot
+      poussiere.rotation.y = t * 0.02
+      silhouette.rotation.y = Math.sin(t * 0.5) * 0.06
+
+      // survol
+      let vise = null
+      if (S.salle && !S.choisi && !tactile && !S.glisse?.bouge) vise = viser()
+      if (vise !== S.survol) { S.survol = vise }
+      const k = vise ? vise.userData.k : -1
+      if (k !== dernierSurvol) { dernierSurvol = k; setSurvole(k); toile.style.cursor = vise ? 'pointer' : '' }
+      const quelque = !!vise
+      for (const tu of tuiles) {
+        const u = tu.userData
+        const cibleP = tu === vise ? 1 : 0
+        u.pop += (cibleP - u.pop) * Math.min(1, dt * 9)
+        const cibleL = S.choisi ? 0.35 : quelque && tu !== vise ? 0.55 : 1
+        u.lum += (cibleL - u.lum) * Math.min(1, dt * 7)
+        tu.position.copy(u.base).multiplyScalar(1 - u.pop * 0.08)
+        tu.scale.setScalar(1 + u.pop * 0.16)
+        tu.material.color.setScalar(u.lum)
+      }
+
+      // écran ouvert : il quitte le mur et se pose devant
+      if (S.choisi) {
+        S.selP = clamp01(S.selP + S.selSens * dt / 0.6)
+        const e = lisse(S.selP)
+        const fin = posVedette()
+        vedette.visible = true; cadre.visible = true
+        S.choisi.visible = e < 0.02
+        vedette.position.lerpVectors(S.depart.pos, fin, e)
+        vedette.position.y += Math.sin(t * 0.8) * 0.02 * e
+        vedette.quaternion.slerpQuaternions(S.depart.quat, qIdentite, e)
+        const l = LT + (largeurVedette() - LT) * e
+        vedette.scale.set(l, l, 1)
+        cadre.position.copy(vedette.position); cadre.quaternion.copy(vedette.quaternion)
+        cadre.translateZ(-0.02)
+        cadre.scale.set(l * 1.02, l * 1.034, 1)
+        if (S.selSens > 0 && S.selP >= 1) setFicheVisible(true)
+        if (S.selSens < 0 && S.selP <= 0) {
+          S.choisi.visible = true; S.choisi = null; S.selSens = 0
+          vedette.visible = false; cadre.visible = false; setChoisi(-1)
+        }
+      }
+      renderer.render(salle, camera)
     }
     raf = requestAnimationFrame(boucle)
 
     return () => {
       cancelAnimationFrame(raf)
       window.removeEventListener('resize', taille)
-      window.removeEventListener('scroll', lireDefilement)
+      window.removeEventListener('wheel', molette)
+      toile.removeEventListener('pointerdown', bas)
       window.removeEventListener('pointermove', bouge)
-      ;[tunnel, salle].forEach((sc) => sc.traverse((o) => { o.geometry?.dispose?.(); if (o.material) { o.material.map?.dispose?.(); o.material.dispose?.() } }))
-      aJeter.forEach((t) => t.dispose())
+      toile.removeEventListener('pointerup', haut)
+      toile.removeEventListener('pointerleave', quitte)
+      ;[tunnel, salle].forEach((sc) => sc.traverse((o) => { o.geometry?.dispose?.(); if (o.material) { if (o !== vedette) o.material.map?.dispose?.(); o.material.dispose?.() } }))
+      aJeter.forEach((x) => x.dispose())
       tex.forEach((e) => e.tex.dispose?.())
       renderer.dispose()
     }
-  }, [projets, n, BLEU])
+  }, [projets, n, BLEU, tactile])
 
-  useEffect(() => { window.scrollTo(0, 0) }, [])
   useEffect(() => {
-    const echap = (e) => { if (e.key === 'Escape') { setDetail(null); setIndexOuvert(false) } }
+    const echap = (e) => { if (e.key === 'Escape') { setDetail(null); setIndexOuvert(false); api.current.fermer?.() } }
     window.addEventListener('keydown', echap)
-    return () => window.removeEventListener('keydown', echap)
+    const ancien = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { window.removeEventListener('keydown', echap); document.body.style.overflow = ancien }
   }, [])
 
-  const allerA = (k) => {
-    setIndexOuvert(false)
-    const max = document.documentElement.scrollHeight - window.innerHeight
-    const p = P_SALLE + 0.03 + ((k + 0.55) / n) * (P_FIN - P_SALLE - 0.03)
-    window.scrollTo({ top: p * max, behavior: 'smooth' })
-  }
-
-  const { p, k, u } = phase
-  const projet = k >= 0 ? projets[k] : null
+  const projet = choisi >= 0 ? projets[choisi] : null
   const cat = projet ? CATEGORIES[projet.type] : null
-  const ficheVisible = projet && u > 0.22 && u < 0.86 && p < P_FIN
   const enLigne = projet && (projet.status === 'EN LIGNE' || projet.status === 'EN PRODUCTION')
-  const texte = (a, b) => ({ opacity: clamp01(Math.min(entre(p, a, a + 0.02), 1 - entre(p, b - 0.02, b))) })
-  const voile = 0.75 * Math.max(0, 1 - Math.abs(p - (P_SALLE - 0.02)) / 0.025)
+  const projetSurvole = survole >= 0 ? projets[survole] : null
+  const voile = 0.75 * Math.max(0, 1 - Math.abs(introP - 0.74) / 0.06)
+  const titreOpacite = 1 - entre(introP, 0.22, 0.34)
+  const phraseOpacite = Math.min(entre(introP, 0.36, 0.44), 1 - entre(introP, 0.6, 0.68))
 
   return (
-    <div className="zt" style={{ height: `${(4.5 + n * 1.15) * 100}vh`, '--bleu': BLEU }} ref={hoteRef}>
-      <canvas className="zt-toile" ref={toileRef} aria-hidden="true" />
+    <div className="zt" style={{ '--bleu': BLEU }}>
+      <canvas className="zt-toile" ref={toileRef} aria-label="Salle des projets : faites défiler pour tourner, cliquez sur un écran pour l'ouvrir" />
       <div className="zt-voile" style={{ opacity: voile }} aria-hidden="true" />
 
       <header className="zt-tete">
         <button type="button" className="zt-lien" onClick={() => navigate('/experience', { state: { skipGreeting: true } })}>← Retour</button>
         <span className="zt-logo">&lt;<span>/DevJ</span>&gt; <em>Projets</em></span>
         <div className="zt-tete__droite">
-          {projet && p >= P_SALLE && p < P_FIN && <span className="zt-compteur">{String(k + 1).padStart(2, '0')} <i>/ {String(n).padStart(2, '0')}</i></span>}
+          <span className="zt-compteur">{String(n).padStart(2, '0')} <i>projets</i></span>
           <button type="button" className="zt-lien" onClick={() => setIndexOuvert((v) => !v)} aria-expanded={indexOuvert}>Index</button>
         </div>
       </header>
 
-      {/* ouverture */}
-      <div className="zt-titre" style={texte(-1, 0.07)}>
-        <h1><em>Les</em> Projets</h1>
-        <p>{n} projets. Une seule signature.</p>
-      </div>
-      <p className="zt-phrase" style={texte(0.075, 0.13)}>Chaque écran est un projet.</p>
-      <p className="zt-phrase" style={texte(0.135, 0.19)}>Faites défiler, <em>ils défilent avec vous.</em></p>
-      <p className="zt-aide" style={{ opacity: 1 - entre(p, 0.01, 0.05) }}>Faites défiler <span aria-hidden="true">↓</span></p>
+      {/* introduction (se joue toute seule) */}
+      {phase === 'intro' && (
+        <>
+          <div className="zt-titre" style={{ opacity: titreOpacite }}>
+            <h1><em>Les</em> Projets</h1>
+            <p>{n} projets. Une seule signature.</p>
+          </div>
+          <p className="zt-phrase" style={{ opacity: phraseOpacite }}>Chaque écran est <em>un projet.</em></p>
+          <button type="button" className="zt-passer" onClick={() => api.current.passerIntro?.()}>Passer l'intro →</button>
+        </>
+      )}
 
-      {/* le projet au premier plan */}
+      {/* étiquette qui suit la souris au survol */}
+      <div className={`zt-etiquette${projetSurvole && !projet ? ' est-visible' : ''}`} ref={etiquetteRef} aria-hidden="true" style={{ '--c': CATEGORIES[projetSurvole?.type]?.color || BLEU }}>
+        {projetSurvole && <><span><i />{CATEGORIES[projetSurvole.type]?.label || 'Projet'}</span><strong>{projetSurvole.titre}</strong><em>Cliquer pour ouvrir</em></>}
+      </div>
+
+      {/* aide */}
+      {phase === 'salle' && !projet && (
+        <p className="zt-aide">{tactile ? 'Glissez pour tourner · touchez un écran' : 'Défilez pour tourner · survolez un écran · cliquez pour l\'ouvrir'}</p>
+      )}
+
+      {/* le projet ouvert */}
       {projet && (
         <aside className={`zt-fiche${ficheVisible ? ' est-visible' : ''}`} style={{ '--c': cat?.color || BLEU }} aria-live="polite" key={projet.id || projet.titre}>
           <span className="zt-fiche__cat"><i aria-hidden="true" />{cat?.label || 'Projet'}{projet.categorie ? ` · ${projet.categorie}` : ''}</span>
@@ -353,26 +436,24 @@ function Zootrope({ projets, accent }) {
           <div className="zt-fiche__actions">
             <button type="button" className="zt-bouton" onClick={() => setDetail(projet)}>Détails</button>
             {projet.lien && <a className="zt-bouton zt-bouton--plein" href={projet.lien} target="_blank" rel="noopener noreferrer">{enLigne ? 'Voir le site' : 'Voir le code'} ↗</a>}
+            <button type="button" className="zt-bouton" onClick={() => api.current.fermer?.()} aria-label="Fermer le projet">✕ Fermer</button>
           </div>
         </aside>
       )}
 
-      {/* conclusion */}
-      <div className="zt-fin" style={{ opacity: entre(p, P_FIN + 0.01, P_FIN + 0.05), pointerEvents: p > P_FIN + 0.03 ? 'auto' : 'none' }}>
-        <h2>Votre projet,<br /><em>prochain sur le mur.</em></h2>
-        <div className="zt-fiche__actions">
-          <button type="button" className="zt-bouton zt-bouton--plein" onClick={() => navigate('/experience', { state: { skipGreeting: true } })}>En parler à AXIS</button>
-          <button type="button" className="zt-bouton" onClick={() => navigate('/portfolio', { state: { skipGreeting: true } })}>Voir le portfolio</button>
-        </div>
-      </div>
+      {/* appel permanent, discret */}
+      {phase === 'salle' && !projet && (
+        <button type="button" className="zt-appel" onClick={() => navigate('/experience', { state: { skipGreeting: true } })}><span>Votre projet, prochain sur le mur ?</span> <b>Parlons-en →</b></button>
+      )}
 
-      {/* index des projets */}
       {indexOuvert && (
         <nav className="zt-index" aria-label="Index des projets">
           <ol>
             {projets.map((pr, i) => (
               <li key={pr.id || pr.titre}>
-                <button type="button" onClick={() => allerA(i)}><span>{String(i + 1).padStart(2, '0')}</span>{pr.titre}<i style={{ background: CATEGORIES[pr.type]?.color || BLEU }} /></button>
+                <button type="button" onClick={() => { setIndexOuvert(false); api.current.fermer?.(); api.current.passerIntro?.(); setTimeout(() => api.current.tournerVers?.(i), choisi >= 0 ? 700 : 50) }}>
+                  <span>{String(i + 1).padStart(2, '0')}</span>{pr.titre}<i style={{ background: CATEGORIES[pr.type]?.color || BLEU }} />
+                </button>
               </li>
             ))}
           </ol>
