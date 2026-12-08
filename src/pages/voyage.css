@@ -44,6 +44,8 @@
 .vy-phrase--m0 strong { color: var(--accent-texte); }
 .vy-phrase--m1 strong { color: var(--encre-papier); font-style: italic; }
 .vy-phrase--m2 strong { color: var(--accent-texte); letter-spacing: -0.045em; }
+.vy-phrase--m3 strong { font-style: italic; color: #eef1f8; }
+.vy--clair .vy-phrase--m3 strong { color: #141a2b; }
 .vy:not(.vy--clair) .vy-phrase--m1 span { color: rgba(236, 231, 222, 0.62); }
 .vy--clair .vy-phrase--m1 span { color: rgba(42, 37, 32, 0.68); }
 

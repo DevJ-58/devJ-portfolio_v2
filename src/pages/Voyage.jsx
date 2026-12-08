@@ -20,6 +20,7 @@ import { creerMondeWeb } from '@/voyage/mondes/web'
 import { creerMondeDesign } from '@/voyage/mondes/design'
 import { creationsDepart } from '@/voyage/donnees/creationsDepart'
 import { creerMondeMontage } from '@/voyage/mondes/montage'
+import { creerMondeContenu } from '@/voyage/mondes/contenu'
 import '@/composants/portfolio/portfolio.css'
 import './voyage.css'
 
@@ -27,11 +28,13 @@ const MONDES = [
   { fabrique: creerMondeWeb, numero: '01 — Le web', phrase: 'Je construis.', cote: 'gauche' },
   { fabrique: creerMondeDesign, numero: '02 — Le design', phrase: 'Je compose.', cote: 'droite' },
   { fabrique: creerMondeMontage, numero: '03 — Le montage', phrase: 'Je monte.', cote: 'gauche' },
+  { fabrique: creerMondeContenu, numero: '04 — Le contenu', phrase: 'Je raconte.', cote: 'droite' },
 ]
 const ETIQUETTES = {
   projet: (d) => [d.type || 'Projet', 'Voir le projet'],
   affiche: (d) => [d.contexte || 'Affiche', "Voir l'affiche"],
   montage: (d) => [d.contexte || 'Montage', 'Voir le montage'],
+  contenu: (d) => [d.contexte || 'TikTok', 'Voir la vidéo'],
 }
 const COULEURS_TYPE = { frontend: '#5DCAA5', fullstack: '#378ADD', ia: '#D4537E', impact: '#EF9F27' }
 
@@ -95,7 +98,7 @@ function Voyage({ projets, creations, competences, eff, clair, accent, accentTex
         accent, clair,
         rappels: {
           surVise: (v) => setVise(v),
-          surClic: (v) => (v.type === 'projet' ? setProjet(v.donnee) : v.type === 'montage' ? setMontage(v.donnee) : setAffiche(v.donnee)),
+          surClic: (v) => (v.type === 'projet' ? setProjet(v.donnee) : v.type === 'montage' || v.type === 'contenu' ? setMontage(v.donnee) : setAffiche(v.donnee)),
           surMonde: (index, u) => {
             phrasesRef.current.forEach((el, i) => { if (el) el.style.opacity = i === index ? opacitePhrase(u) : 0 })
           },
