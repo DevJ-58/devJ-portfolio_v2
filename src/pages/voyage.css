@@ -1,0 +1,85 @@
+/* ═══ /portfolio : le voyage — une interface rare au-dessus des mondes ═══ */
+.vy {
+  --serif: 'Fraunces', Georgia, serif;
+  --mono: 'Space Mono', ui-monospace, monospace;
+  --sans: 'Inter', system-ui, sans-serif;
+  --texte-rgb: 242, 240, 236;
+  --fond-rgb: 4, 7, 15;
+  --texte: rgb(var(--texte-rgb));
+  --pale: rgba(var(--texte-rgb), 0.62);
+  --encre-papier: #ece7de;
+  position: relative; height: 100vh; height: 100dvh; overflow: hidden;
+  background: rgb(var(--fond-rgb)); color: var(--texte); font-family: var(--sans);
+}
+.vy--clair {
+  --texte-rgb: 15, 23, 42;
+  --fond-rgb: 233, 236, 242;
+  --pale: rgba(var(--texte-rgb), 0.68);
+  --encre-papier: #2a2520;
+}
+.vy--attente { min-height: 100vh; }
+.vy-toile { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; touch-action: none; }
+.vy-toile.est-vise { cursor: pointer; }
+
+/* ── Barre discrète ── */
+.vy-barre {
+  position: fixed; inset: 0 0 auto; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: clamp(14px, 2.4vw, 28px) clamp(16px, 3vw, 40px); pointer-events: none;
+}
+.vy-barre button { pointer-events: auto; background: none; border: 0; cursor: pointer; color: var(--pale); padding: 6px 2px; transition: color 0.25s; }
+.vy-barre button:hover, .vy-barre button:focus-visible { color: var(--texte); }
+.vy-marque { font: 700 0.95rem/1 var(--mono); letter-spacing: 0.02em; color: var(--texte) !important; }
+.vy-liens { display: flex; gap: clamp(14px, 2.4vw, 30px); }
+.vy-liens button { font: 400 0.66rem/1 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; }
+
+/* ── Phrase du monde ── */
+.vy-phrase {
+  position: fixed; z-index: 5; bottom: clamp(28px, 7vh, 72px); display: grid; gap: 12px; pointer-events: none;
+  opacity: 0; will-change: opacity;
+}
+.vy-phrase--gauche { left: clamp(18px, 5vw, 72px); }
+.vy-phrase--droite { right: clamp(18px, 5vw, 72px); text-align: right; }
+.vy-phrase span { font: 400 0.66rem/1 var(--mono); letter-spacing: 0.2em; text-transform: uppercase; color: var(--pale); }
+.vy-phrase strong { font: 400 clamp(2.8rem, 9vw, 7.5rem)/0.92 var(--serif); letter-spacing: -0.03em; }
+.vy-phrase--m0 strong { color: var(--accent-texte); }
+.vy-phrase--m1 strong { color: var(--encre-papier); font-style: italic; }
+.vy:not(.vy--clair) .vy-phrase--m1 span { color: rgba(236, 231, 222, 0.62); }
+.vy--clair .vy-phrase--m1 span { color: rgba(42, 37, 32, 0.68); }
+
+/* ── Étiquette au survol ── */
+.vy-etiquette {
+  position: fixed; left: 0; top: 0; z-index: 7; pointer-events: none; display: grid; gap: 6px; max-width: 280px;
+  padding: 12px 14px; border-radius: 12px; background: rgba(var(--fond-rgb), 0.84); border: 1px solid rgba(var(--texte-rgb), 0.16);
+  backdrop-filter: blur(8px); opacity: 0; transition: opacity 0.2s; will-change: transform;
+}
+.vy-etiquette.est-visible { opacity: 1; }
+.vy-etiquette span { display: inline-flex; align-items: center; gap: 7px; font: 400 0.62rem/1 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--pale); }
+.vy-etiquette span i { width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+.vy-etiquette strong { font: 400 1.25rem/1.1 var(--serif); letter-spacing: -0.01em; }
+.vy-etiquette em { font: 400 0.6rem/1 var(--mono); font-style: normal; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent-texte); }
+
+/* ── Fermer ── */
+.vy-fermer {
+  position: fixed; z-index: 31; top: clamp(12px, 2vw, 24px); right: clamp(12px, 2vw, 24px); width: 44px; height: 44px; border-radius: 50%;
+  display: grid; place-items: center; cursor: pointer; font: 300 1.6rem/1 var(--sans);
+  background: rgb(var(--fond-rgb)); color: var(--texte); border: 1px solid rgba(var(--texte-rgb), 0.2);
+}
+.vy-fermer:hover, .vy-fermer:focus-visible { border-color: var(--accent); }
+
+/* ── Panneau Infos : fond plein, il défile ── */
+.vy-panneau-cadre { position: fixed; inset: 0; z-index: 30; animation: vy-entree 0.35s ease both; }
+.vy-panneau { position: absolute; inset: 0; }
+
+/* ── Affiche en grand ── */
+.vy-affiche {
+  position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 24px; cursor: zoom-out;
+  background: rgba(var(--fond-rgb), 0.94); animation: vy-entree 0.3s ease both;
+}
+.vy-affiche figure { margin: 0; display: grid; gap: 14px; justify-items: center; max-width: min(92vw, 900px); }
+.vy-affiche img { max-width: 100%; max-height: 80vh; max-height: 80dvh; object-fit: contain; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35); }
+.vy-affiche figcaption { display: grid; gap: 6px; text-align: center; }
+.vy-affiche figcaption strong { font: 400 1.4rem/1.1 var(--serif); }
+.vy-affiche figcaption span { font: 400 0.64rem/1 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--pale); }
+
+@keyframes vy-entree { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .vy-panneau-cadre, .vy-affiche { animation: none; } }
