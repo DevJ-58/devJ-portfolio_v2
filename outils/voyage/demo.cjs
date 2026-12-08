@@ -42,7 +42,7 @@ const souris = (t) => {
   })
   const page = await ctx.newPage()
   await page.goto('http://localhost:3100/portfolio')
-  await page.waitForFunction(() => window.__voyage, null, { timeout: 20000 })
+  await page.waitForFunction(() => window.__voyage, null, { timeout: 20000, polling: 200 }) // pas de rAF : l'horloge est virtuelle
   // laisser les images arriver avant de filmer
   for (let k = 0; k < 40; k++) { await page.evaluate(() => window.__pas(50)); await new Promise((r) => setTimeout(r, 60)) }
 
