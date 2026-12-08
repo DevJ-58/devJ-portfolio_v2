@@ -24,6 +24,8 @@ const CATEGORIES = {
 const clamp01 = (x) => Math.min(1, Math.max(0, x))
 const lisse = (x) => { const t = clamp01(x); return t * t * (3 - 2 * t) }
 const entre = (p, a, b) => clamp01((p - a) / (b - a))
+// part de l'intro passée dans le tunnel ; au-delà, on bascule dans la salle
+const COUPE = 0.56
 
 function webglDispo() {
   try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')) } catch { return false }
@@ -212,7 +214,7 @@ function Zootrope({ projets, accent }) {
       toile.style.cursor = ''
     }
     const fermer = () => { if (S.choisi) S.selSens = -1; setFicheVisible(false) }
-    const passerIntro = () => { if (!S.salle) S.debut = performance.now() - DUREE_INTRO * 0.86 * 1000 }
+    const passerIntro = () => { if (!S.salle) S.debut = performance.now() - DUREE_INTRO * 0.72 * 1000 }
     const tournerVers = (k) => {
       // amène la colonne du projet k devant, par le plus court chemin, puis l'ouvre
       const cible = (ancre(k) / COLONNES) * Math.PI * 2
@@ -276,6 +278,7 @@ function Zootrope({ projets, accent }) {
 
     let raf = 0, dernier = performance.now()
     const cible = new THREE.Vector3()
+    const vise3 = new THREE.Vector3()
     const qIdentite = new THREE.Quaternion()
     let dernierSurvol = -2, dernierIntro = -1
     const boucle = (now) => {
@@ -287,11 +290,11 @@ function Zootrope({ projets, accent }) {
       if (ip !== dernierIntro) { dernierIntro = ip; setIntroP(ip) }
       if (!S.salle && S.intro >= 1) { S.salle = true; setPhase('salle') }
 
-      if (S.intro < 0.74) {
+      if (S.intro < COUPE) {
         // ── plongée dans le tunnel
-        const q = lisse(S.intro / 0.72)
+        const q = lisse(S.intro / COUPE)
         camera.fov = portrait() ? 78 : 62
-        camera.position.set(0, 0, 5 - q * (ANNEAUX * PAS + 4))
+        camera.position.set(0, 0, 5 - q * (ANNEAUX * PAS + 0.5))
         camera.rotation.set(0, 0, q * 0.9)
         anneaux.forEach((g, i) => { g.rotation.z = i * 0.35 + (i % 2 ? 1 : -1) * (t * 0.05 + q * 1.4) })
         portail.scale.setScalar(1 + q * 0.6)
@@ -300,13 +303,19 @@ function Zootrope({ projets, accent }) {
         return
       }
       // ── la salle
-      const arrivee = lisse((S.intro - 0.74) / 0.26)
+      // arrivée : la caméra descend en ralentissant et se redresse en chemin,
+      // comme un opérateur qui relève l'objectif vers le mur au lieu de fixer le sol
+      const a = clamp01((S.intro - COUPE) / (1 - COUPE))
+      const descente = 1 - (1 - a) ** 3
+      const redresse = 1 - (1 - Math.min(1, a * 1.5)) ** 2.2
       const recul = portrait() ? 6.2 : 4.6
       camera.fov = portrait() ? 70 : 52
       const px = S.salle && !tactile ? S.souris.x : 0
       const py = S.salle && !tactile ? S.souris.y : 0
-      camera.position.set(Math.max(-1, Math.min(1, px)) * 0.25, 13 - arrivee * 11.1 + Math.max(-1, Math.min(1, py)) * 0.1, 0.2 + arrivee * (recul - 0.2))
-      cible.set(Math.max(-1, Math.min(1, px)) * 0.5, arrivee * 2.3, -arrivee * 8)
+      camera.position.set(Math.max(-1, Math.min(1, px)) * 0.25, 9 - descente * 7.1 + Math.max(-1, Math.min(1, py)) * 0.1, 0.2 + descente * (recul - 0.2))
+      // visée : d'abord sous la caméra, puis droit vers le mur, bien avant d'arriver en bas
+      cible.set(0, camera.position.y - 6, camera.position.z - 1.2)
+      cible.lerp(vise3.set(Math.max(-1, Math.min(1, px)) * 0.5, 2.3, -8), redresse)
       camera.lookAt(cible)
       camera.updateProjectionMatrix()
 
@@ -387,9 +396,9 @@ function Zootrope({ projets, accent }) {
   const cat = projet ? CATEGORIES[projet.type] : null
   const enLigne = projet && (projet.status === 'EN LIGNE' || projet.status === 'EN PRODUCTION')
   const projetSurvole = survole >= 0 ? projets[survole] : null
-  const voile = 0.75 * Math.max(0, 1 - Math.abs(introP - 0.74) / 0.06)
-  const titreOpacite = 1 - entre(introP, 0.22, 0.34)
-  const phraseOpacite = Math.min(entre(introP, 0.36, 0.44), 1 - entre(introP, 0.6, 0.68))
+  const voile = 0.4 * Math.max(0, 1 - Math.abs(introP - COUPE) / 0.04)
+  const titreOpacite = 1 - entre(introP, 0.18, 0.28)
+  const phraseOpacite = Math.min(entre(introP, 0.28, 0.35), 1 - entre(introP, 0.5, 0.56))
 
   return (
     <div className="zt" style={{ '--bleu': BLEU }}>
