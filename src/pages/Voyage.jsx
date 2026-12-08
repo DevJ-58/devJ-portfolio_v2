@@ -19,13 +19,20 @@ import { webgl2Dispo } from '@/voyage/webgl'
 import { creerMondeWeb } from '@/voyage/mondes/web'
 import { creerMondeDesign } from '@/voyage/mondes/design'
 import { creationsDepart } from '@/voyage/donnees/creationsDepart'
+import { creerMondeMontage } from '@/voyage/mondes/montage'
 import '@/composants/portfolio/portfolio.css'
 import './voyage.css'
 
 const MONDES = [
   { fabrique: creerMondeWeb, numero: '01 — Le web', phrase: 'Je construis.', cote: 'gauche' },
   { fabrique: creerMondeDesign, numero: '02 — Le design', phrase: 'Je compose.', cote: 'droite' },
+  { fabrique: creerMondeMontage, numero: '03 — Le montage', phrase: 'Je monte.', cote: 'gauche' },
 ]
+const ETIQUETTES = {
+  projet: (d) => [d.type || 'Projet', 'Voir le projet'],
+  affiche: (d) => [d.contexte || 'Affiche', "Voir l'affiche"],
+  montage: (d) => [d.contexte || 'Montage', 'Voir le montage'],
+}
 const COULEURS_TYPE = { frontend: '#5DCAA5', fullstack: '#378ADD', ia: '#D4537E', impact: '#EF9F27' }
 
 
@@ -73,8 +80,9 @@ function Voyage({ projets, creations, competences, eff, clair, accent, accentTex
   const [vise, setVise] = useState(null)
   const [projet, setProjet] = useState(null)
   const [affiche, setAffiche] = useState(null)
+  const [montage, setMontage] = useState(null)
   const [infos, setInfos] = useState(null) // null | 'about' | 'contact'
-  const ouvert = !!(projet || affiche || infos)
+  const ouvert = !!(projet || affiche || montage || infos)
   useEffect(() => { ouvertRef.current = ouvert }, [ouvert])
 
   useEffect(() => {
@@ -87,7 +95,7 @@ function Voyage({ projets, creations, competences, eff, clair, accent, accentTex
         accent, clair,
         rappels: {
           surVise: (v) => setVise(v),
-          surClic: (v) => (v.type === 'projet' ? setProjet(v.donnee) : setAffiche(v.donnee)),
+          surClic: (v) => (v.type === 'projet' ? setProjet(v.donnee) : v.type === 'montage' ? setMontage(v.donnee) : setAffiche(v.donnee)),
           surMonde: (index, u) => {
             phrasesRef.current.forEach((el, i) => { if (el) el.style.opacity = i === index ? opacitePhrase(u) : 0 })
           },
@@ -121,7 +129,7 @@ function Voyage({ projets, creations, competences, eff, clair, accent, accentTex
       pousser((yTouche - y) * 0.0018); yTouche = y
     }
     const surClavier = (e) => {
-      if (e.key === 'Escape') { setProjet(null); setAffiche(null); setInfos(null); return }
+      if (e.key === 'Escape') { setProjet(null); setAffiche(null); setMontage(null); setInfos(null); return }
       if (ouvertRef.current) return
       if (['ArrowDown', 'ArrowRight', 'PageDown'].includes(e.key)) { e.preventDefault(); pousser(0.15) }
       if (['ArrowUp', 'ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); pousser(-0.15) }
@@ -184,9 +192,9 @@ function Voyage({ projets, creations, competences, eff, clair, accent, accentTex
 
       <div ref={etiquetteRef} className={`vy-etiquette${vise && !ouvert ? ' est-visible' : ''}`} style={{ '--c': couleurVise }} aria-hidden="true">
         {vise && (<>
-          <span><i />{vise.type === 'projet' ? (vise.donnee.type || 'Projet') : (vise.donnee.contexte || 'Affiche')}</span>
+          <span><i />{(ETIQUETTES[vise.type] || ETIQUETTES.affiche)(vise.donnee)[0]}</span>
           <strong>{vise.donnee.titre}</strong>
-          <em>{vise.type === 'projet' ? 'Voir le projet' : "Voir l'affiche"}</em>
+          <em>{(ETIQUETTES[vise.type] || ETIQUETTES.affiche)(vise.donnee)[1]}</em>
         </>)}
       </div>
 
@@ -197,6 +205,20 @@ function Voyage({ projets, creations, competences, eff, clair, accent, accentTex
           <figure>
             <img src={affiche.img} alt={affiche.titre} />
             <figcaption><strong>{affiche.titre}</strong>{affiche.contexte && <span>{affiche.contexte}{affiche.annee ? ` · ${affiche.annee}` : ''}</span>}</figcaption>
+          </figure>
+          <button type="button" className="vy-fermer" aria-label="Fermer">×</button>
+        </div>
+      )}
+
+      {montage && (
+        <div className="vy-affiche vy-montage" role="dialog" aria-modal="true" aria-label={montage.titre} onClick={() => setMontage(null)}>
+          <figure>
+            <video src={montage.video} poster={montage.img} autoPlay muted loop playsInline controls onClick={(e) => e.stopPropagation()} />
+            <figcaption>
+              <strong>{montage.titre}</strong>
+              {montage.contexte && <span>{montage.contexte}</span>}
+              {montage.lien && <a href={montage.lien} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>Voir sur TikTok ↗</a>}
+            </figcaption>
           </figure>
           <button type="button" className="vy-fermer" aria-label="Fermer">×</button>
         </div>
