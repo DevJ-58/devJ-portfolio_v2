@@ -118,12 +118,32 @@ async function scenario(navigateur, appareil, options) {
     } else verdict(appareil, 'montage : survol, clic, Échap', false, 'aucun montage visé')
   }
 
-  // 4. retour en arrière à travers la porte
-  e = await pousser(-0.4)
+  // 3 ter. monde 4 : « Je raconte. », la chute dans le puits de téléphones
+  e = await pousser(1.0, 5000)
+  verdict(appareil, 'saut → monde 4', e.index === 3 && (await opacite(3)) > 0.5, `monde ${e.index}, u ${e.u.toFixed(2)}`)
+  await capture('02d-monde4')
+  await fige('monde 4')
+  v = await enLecture()
+  verdict(appareil, 'au plus 4 vidéos en lecture (monde 4)', v >= 1 && v <= 4, `${v} en lecture`)
+  {
+    const point = await chercherMotif(/voir la vidéo/i)
+    if (point) {
+      await cliquerEn(point); await pause(1200)
+      const ouvert = (await page.$$('.vy-montage video')).length > 0
+      await capture('02e-contenu')
+      await page.keyboard.press('Escape'); await pause(500)
+      verdict(appareil, 'contenu : survol, clic, Échap', ouvert && (await page.$$('.vy-montage')).length === 0)
+    } else verdict(appareil, 'contenu : survol, clic, Échap', false, 'aucun téléphone visé')
+  }
+  e = await pousser(0.5, 4500)
+  await capture('02f-fond-du-puits')
+
+  // 4. retour en arrière à travers plusieurs portes
+  e = await pousser(-1.9, 5000)
   verdict(appareil, 'retour → design', e.index === 1, `monde ${e.index}, u ${e.u.toFixed(2)}`)
 
   // 5. boucle : un tour complet ramène au web, tours = 1
-  e = await pousser(2, 5500)
+  e = await pousser(3, 6500)
   verdict(appareil, 'boucle → web, tours = 1', e.index === 0 && e.tours === 1, `monde ${e.index}, tours ${e.tours}`)
 
   // 6. redimensionnement en plein passage de porte

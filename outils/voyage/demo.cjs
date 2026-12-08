@@ -38,6 +38,15 @@ const SCENARIOS = {
       return [L * 0.5, H * 0.5]
     },
   },
+  // jalon 3 : fin du montage → éclatement → chute dans le contenu (survol, clair) → écran qui s'élargit → web
+  'jalon-3': {
+    duree: 46, depart: 2, clair: 27,
+    vitesse: (t) => (t < 2 ? 0 : t < 8 ? 0.11 : t < 17 ? 0.04 : t < 30 ? 0.035 : t < 36 ? 0.05 : t < 44 ? 0.03 : 0),
+    souris: (t) => {
+      if (t > 21 && t < 26) { const k = lisse(21, 22.5, t) * (1 - lisse(25, 26, t)); return [L * (0.5 + 0.12 * k), H * (0.5 + 0.1 * k)] }
+      return [L * 0.5, H * 0.5]
+    },
+  },
 }
 const SCENARIO = SCENARIOS[process.argv[3] || 'jalon-1']
 

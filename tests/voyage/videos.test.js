@@ -25,3 +25,33 @@ describe('creerVideos sans DOM', () => {
     v.jouer(new Set([0])); v.activer(false); v.liberer()
   })
 })
+
+describe('creerVideos avec une vidéo (élément simulé)', () => {
+  // un <video> minimal : événements, lecture, pause
+  const faux = () => {
+    const ecoute = {}
+    return {
+      paused: true, videoWidth: 0, videoHeight: 0,
+      setAttribute() {}, removeAttribute() {}, load() {},
+      addEventListener(t, f) { ecoute[t] = f },
+      emettre(t) { ecoute[t]?.() },
+      play() { this.paused = false; return Promise.resolve() },
+      pause() { this.paused = true },
+    }
+  }
+  it('une vidéo prête mais en pause montre sa vignette (une VideoTexture en pause reste noire)', () => {
+    const el = faux()
+    globalThis.document = { createElement: () => el }
+    try {
+      const vignette = new THREE.Texture()
+      const v = creerVideos({ charger: () => vignette, dom: true })
+      const r = v.video('/x.mp4', '/x.webp', 'X')
+      el.emettre('loadeddata')
+      expect(r.texture).toBe(vignette)
+      v.jouer(new Set([0]))
+      expect(r.texture).toBeInstanceOf(THREE.VideoTexture)
+      v.activer(false)
+      expect(r.texture).toBe(vignette)
+    } finally { delete globalThis.document }
+  })
+})

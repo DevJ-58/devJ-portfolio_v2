@@ -34,7 +34,8 @@ export function creerVideos({ charger, dom = typeof document !== 'undefined' }) 
       }
       lots.push(lot)
       return {
-        get texture() { return lot.pret ? lot.videoTex : lot.secours },
+        // une VideoTexture n'est envoyée au GPU que pendant la lecture : en pause, elle resterait noire
+        get texture() { return lot.pret && !lot.element.paused ? lot.videoTex : lot.secours },
         get element() { return lot.element },
         get aspect() {
           const el = lot.element

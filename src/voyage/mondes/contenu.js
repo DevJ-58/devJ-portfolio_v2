@@ -9,10 +9,10 @@ import { contenusDepart } from '../donnees/contenusDepart.js'
 const Y = 1.7
 const ENTREE = { x: 0, y: Y, z: 5 }
 const C = { x: 0, z: -9 } // axe du puits
-const R_PUITS = 4.2, R_TEL = 3.3, FOND = -44
+const R_PUITS = 4.2, R_TEL = 3.3, FOND = -44, BAISSE = 3.2 // BAISSE : de combien le regard plonge
 const PORTE = { x: 0, y: -42.6, z: -12.2, l: 3.6, h: 2.4 }
-const PAS_Y = 2.6, PAS_A = 0.95, A0 = 3.8, Y0 = -3 // A0 : l'hélice commence sur la paroi d'en face
-const ECRAN = { l: 0.95, h: 0.95 * 16 / 9 }
+const PAS_Y = 1.45, PAS_A = 0.62, A0 = 4.2, Y0 = -3 // A0 : l'hélice commence sur la paroi d'en face
+const ECRAN = { l: 1.3, h: 1.3 * 16 / 9 }
 const COULEURS = {
   sombre: { fond: '#0a0d18', paroi: '#0f1322', anneau: '#262d47', coque: '#151a2b', lum: 1 },
   clair: { fond: '#e8ecf4', paroi: '#dde2ec', anneau: '#b9c1d3', coque: '#1b2030', lum: 0.95 },
@@ -58,7 +58,7 @@ export function creerMondeContenu(ctx) {
   const geoCoque = rectArrondi(ECRAN.l + 0.1, ECRAN.h + 0.22, 0.1)
   const geoEcran = new THREE.PlaneGeometry(ECRAN.l, ECRAN.h)
   const telephones = []
-  const n = donnees.length ? Math.max(14, donnees.length) : 0
+  const n = donnees.length ? Math.max(26, donnees.length) : 0
   for (let i = 0; i < n; i++) {
     const d = donnees[i % donnees.length]
     const lot = videos.video(d.video, d.img, d.titre)
@@ -100,11 +100,11 @@ export function creerMondeContenu(ctx) {
   const Y_HAUT = -1, Y_BAS = -37, NH = 16
   for (let k = 0; k < NH; k++) {
     const f = k / (NH - 1), y = Y_HAUT + (Y_BAS - Y_HAUT) * f
-    const a = angleA(y - 4.5)
+    const a = angleA(y - BAISSE)
     cles.push({
       u: 0.15 + f * 0.63,
-      pos: [C.x - Math.cos(a) * 0.8, y, C.z - Math.sin(a) * 0.8],
-      regard: [C.x + Math.cos(a) * R_TEL, y - 4.5, C.z + Math.sin(a) * R_TEL],
+      pos: [C.x - Math.cos(a) * 1.2, y, C.z - Math.sin(a) * 1.2],
+      regard: [C.x + Math.cos(a) * R_TEL, y - BAISSE, C.z + Math.sin(a) * R_TEL],
     })
   }
   cles.push(
