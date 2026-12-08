@@ -186,6 +186,8 @@ export function creerMondeMontage(ctx) {
     mettreAJour({ t, dt, approche, camera }) {
       const k = 1 - Math.exp(-Math.max(0, dt) * 7)
       tete.position.x = ((t * 1.6) % 40) - 2
+      // en portrait, la phrase occupe le bas de l'écran : la timeline recule vers l'horizon
+      timeline.position.z = tete.position.z = camera.aspect < 1 ? -2.8 : -1
       pellicules.forEach((p, i) => { if (p.material.map) p.material.map.offset.x = (t * (i ? -0.04 : 0.03)) % 1 })
       for (const e of ecrans) {
         if (e.ecran.material.map !== e.lot.texture) { e.ecran.material.map = e.lot.texture; e.ecran.material.needsUpdate = true }
