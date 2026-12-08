@@ -40,6 +40,14 @@ async function scenario(navigateur, appareil, options) {
     const u = r.request().url()
     r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(u.includes('/projets_portfolio') ? { documents: PROJETS } : {}) })
   })
+  // une boucle vidéo introuvable : elle doit garder sa vignette, sans erreur
+  await ctx.route('**/asset/creations/videos/axis-projets.mp4', (r) => r.fulfill({ status: 404, body: '' }))
+  // les <video> du voyage ne sont pas dans le DOM : on les recense au premier play()
+  await ctx.addInitScript(() => {
+    window.__videos = new Set()
+    const jouer = HTMLMediaElement.prototype.play
+    HTMLMediaElement.prototype.play = function (...a) { window.__videos.add(this); return jouer.apply(this, a) }
+  })
   const page = await ctx.newPage()
   const erreurs = []
   page.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|Failed to load resource/.test(m.text())) erreurs.push(m.text()) })
@@ -48,8 +56,26 @@ async function scenario(navigateur, appareil, options) {
   const pousser = async (d, ms = 3500) => { await page.evaluate((d) => window.__voyage.pousser(d), d); await pause(ms); return etat() }
   const capture = (nom) => page.screenshot({ path: path.join(SORTIE, `${appareil}-${nom}.png`) })
   const opacite = (i) => page.$eval(`.vy-phrase--m${i}`, (e) => Number(e.style.opacity || 0))
+  const visibilite = (cache) => page.evaluate((cache) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => cache })
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (cache ? 'hidden' : 'visible') })
+    document.dispatchEvent(new Event('visibilitychange'))
+  }, cache)
+  const enLecture = () => page.evaluate(() => [...window.__videos].filter((v) => !v.paused).length)
   const { width: L, height: H } = options.viewport
   const mobile = !!options.hasTouch
+
+  const chercherMotif = async (motif) => {
+    for (let y = 0.3; y <= 0.7; y += 0.1) for (let x = 0.15; x <= 0.85; x += 0.07) {
+      if (!mobile) { await page.mouse.move(x * L, y * H); await pause(450) }
+      else await page.evaluate(([x, y]) => window.__voyage.definirSouris(x * 2 - 1, -(y * 2 - 1), true), [x, y]).then(() => pause(150))
+      const t = await page.$eval('.vy-etiquette', (el) => el.textContent)
+      if (motif.test(t)) return [x * L, y * H]
+    }
+    return null
+  }
+  const cliquerEn = async ([x, y]) => (mobile ? page.touchscreen.tap(x, y) : page.mouse.click(x, y))
+  const chercher = chercherMotif
 
   await page.goto(URL_VOYAGE)
   await page.waitForFunction(() => window.__voyage, null, { timeout: 20000 })
@@ -65,13 +91,39 @@ async function scenario(navigateur, appareil, options) {
   verdict(appareil, 'saut rapide → monde 2', e.index === 1 && (await opacite(1)) > 0.5, `monde ${e.index}, u ${e.u.toFixed(2)}`)
   await capture('02-saut-monde2')
   await fige('monde 2')
+  let v = await enLecture()
+  verdict(appareil, 'aucune vidéo en lecture (mondes 1 et 2)', v === 0, `${v} en lecture`)
+
+  // 3 bis. monde 3 : « Je monte. », vidéos proches seulement
+  e = await pousser(1.0, 5000)
+  verdict(appareil, 'saut → monde 3', e.index === 2 && (await opacite(2)) > 0.5, `monde ${e.index}, u ${e.u.toFixed(2)}`)
+  await capture('02b-monde3')
+  await fige('monde 3')
+  v = await enLecture()
+  verdict(appareil, 'au plus 4 vidéos en lecture (monde 3)', v >= 1 && v <= 4, `${v} en lecture`)
+  await visibilite(true); await pause(500)
+  v = await enLecture()
+  verdict(appareil, 'onglet caché → aucune vidéo en lecture', v === 0, `${v} en lecture`)
+  await visibilite(false); await pause(1500)
+
+  // montage : survol, clic → panneau vidéo, Échap
+  {
+    const point = await chercherMotif(/montage/i)
+    if (point) {
+      await cliquerEn(point); await pause(1200)
+      const ouvert = (await page.$$('.vy-montage video')).length > 0
+      await capture('02c-montage')
+      await page.keyboard.press('Escape'); await pause(500)
+      verdict(appareil, 'montage : survol, clic, Échap', ouvert && (await page.$$('.vy-montage')).length === 0)
+    } else verdict(appareil, 'montage : survol, clic, Échap', false, 'aucun montage visé')
+  }
 
   // 4. retour en arrière à travers la porte
   e = await pousser(-0.4)
-  verdict(appareil, 'retour → web', e.index === 0, `monde ${e.index}, u ${e.u.toFixed(2)}`)
+  verdict(appareil, 'retour → design', e.index === 1, `monde ${e.index}, u ${e.u.toFixed(2)}`)
 
   // 5. boucle : un tour complet ramène au web, tours = 1
-  e = await pousser(2, 4500)
+  e = await pousser(2, 5500)
   verdict(appareil, 'boucle → web, tours = 1', e.index === 0 && e.tours === 1, `monde ${e.index}, tours ${e.tours}`)
 
   // 6. redimensionnement en plein passage de porte
@@ -84,11 +136,6 @@ async function scenario(navigateur, appareil, options) {
 
   // 7. onglet caché 3 s puis réaffiché : pas de changement de monde
   const e1 = await etat()
-  const visibilite = (cache) => page.evaluate((cache) => {
-    Object.defineProperty(document, 'hidden', { configurable: true, get: () => cache })
-    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (cache ? 'hidden' : 'visible') })
-    document.dispatchEvent(new Event('visibilitychange'))
-  }, cache)
   await visibilite(true); await pause(3000); await visibilite(false); await pause(800)
   const e2 = await etat()
   verdict(appareil, 'onglet caché puis réaffiché', e1.index === e2.index && Math.abs(e1.u - e2.u) < 0.05, `u ${e1.u.toFixed(2)} → ${e2.u.toFixed(2)}`)
@@ -111,16 +158,6 @@ async function scenario(navigateur, appareil, options) {
   verdict(appareil, 'mode clair dans chaque monde', erreurs.length === avant, `captures 04 à 06 (monde ${e.index})`)
 
   // 9. survol puis clic : une affiche (monde 2) et un projet (monde 1)
-  const chercher = async (motif) => {
-    for (let y = 0.3; y <= 0.7; y += 0.1) for (let x = 0.15; x <= 0.85; x += 0.07) {
-      if (!mobile) { await page.mouse.move(x * L, y * H); await pause(450) }
-      else await page.evaluate(([x, y]) => window.__voyage.definirSouris(x * 2 - 1, -(y * 2 - 1), true), [x, y]).then(() => pause(150))
-      const t = await page.$eval('.vy-etiquette', (el) => el.textContent)
-      if (motif.test(t)) return [x * L, y * H]
-    }
-    return null
-  }
-  const cliquerEn = async ([x, y]) => (mobile ? page.touchscreen.tap(x, y) : page.mouse.click(x, y))
   let point = await chercher(/affiche/i)
   if (point) {
     await cliquerEn(point); await pause(900)
@@ -130,7 +167,7 @@ async function scenario(navigateur, appareil, options) {
     verdict(appareil, 'affiche : survol, clic, Échap', ouverte && (await page.$$('.vy-affiche')).length === 0)
   } else verdict(appareil, 'affiche : survol, clic, Échap', false, 'aucune affiche visée')
 
-  e = await pousser(1.2 - e.u, 4000) // retour au web, u ≈ 0.2
+  e = await pousser(-(1 + e.u - 0.2), 4000) // retour au web, u ≈ 0.2
   point = await chercher(/projet/i)
   if (point) {
     await cliquerEn(point); await pause(900)
