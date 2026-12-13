@@ -3,6 +3,7 @@
 // écrans jouent les montages de Fréjus. On longe la timeline ; au bout, le
 // dernier écran éclate en pixels qui s'envolent vers nous et ouvrent le monde suivant.
 import * as THREE from 'three'
+import { creerFond } from '../noyau/fond.js'
 import { creerVideos, plusProches } from '../noyau/videos.js'
 import { montagesDepart } from '../donnees/montagesDepart.js'
 
@@ -69,6 +70,9 @@ export function creerMondeMontage(ctx) {
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(COULEURS.sombre.fond)
   scene.fog = new THREE.Fog(COULEURS.sombre.fond, 7, 22)
+  // le fond animé du monde, à l'infini derrière la brume
+  const ciel = creerFond('onde', { accent: ctx.accent, couleurs: { sombre: { fond: '#07060a', trait: '#1b1923' }, clair: { fond: '#e7e4ee', trait: '#cdc8d9' } } })
+  scene.add(ciel.mesh)
 
   // ── sol et timeline
   const sol = new THREE.Mesh(new THREE.PlaneGeometry(80, 40), new THREE.MeshBasicMaterial({ color: COULEURS.sombre.sol }))
@@ -171,6 +175,7 @@ export function creerMondeMontage(ctx) {
 
   let clair = false, courant = false, vise = null
   const appliquerMode = (c) => {
+    ciel.appliquerMode(c)
     clair = c
     const k = c ? COULEURS.clair : COULEURS.sombre
     scene.background.set(k.fond); scene.fog.color.set(k.fond)
@@ -187,6 +192,7 @@ export function creerMondeMontage(ctx) {
     nom: 'montage', longueur: 1, scene, cles, porte, entree,
     activer(a) { courant = a; videos.activer(a) },
     mettreAJour({ t, dt, approche, camera }) {
+      ciel.mettreAJour(t)
       const k = 1 - Math.exp(-Math.max(0, dt) * 7)
       tete.position.x = ((t * 1.6) % 40) - 2
       // en portrait, la phrase occupe le bas de l'écran : la timeline recule vers l'horizon

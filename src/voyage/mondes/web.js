@@ -3,6 +3,7 @@
 // centre. Au fond, un écran est une porte vivante sur le monde suivant ; à
 // l'approche, la salle s'éteint, le mur s'écarte et la caméra la traverse.
 import * as THREE from 'three'
+import { creerFond } from '../noyau/fond.js'
 
 const PORTE = { x: 0, y: 2, z: -7.6, l: 2.9, h: 1.9 }
 const ENTREE = { x: 0, y: 2, z: 5 }
@@ -18,6 +19,9 @@ export function creerMondeWeb(ctx) {
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(COULEURS.sombre.fond)
   scene.fog = new THREE.Fog(COULEURS.sombre.fond, 6, 21)
+  // le fond animé du monde, à l'infini derrière la brume
+  const ciel = creerFond('ecrans', { accent: ctx.accent, couleurs: { sombre: { fond: '#04070f', trait: '#131b33' }, clair: { fond: '#e9ecf2', trait: '#cbd2df' } } })
+  scene.add(ciel.mesh)
 
   // ── le mur d'écrans
   const mur = new THREE.Group(); scene.add(mur)
@@ -83,6 +87,7 @@ export function creerMondeWeb(ctx) {
 
   let clair = !!ctx.clair
   const appliquerMode = (c) => {
+    ciel.appliquerMode(c)
     clair = c
     const k = c ? COULEURS.clair : COULEURS.sombre
     scene.background.set(k.fond); scene.fog.color.set(k.fond)
@@ -98,6 +103,7 @@ export function creerMondeWeb(ctx) {
   return {
     nom: 'web', longueur: 1, scene, cles, porte, entree,
     mettreAJour({ t, dt, approche }) {
+      ciel.mettreAJour(t)
       mur.rotation.y = 0.2 + t * 0.03 * (1 - approche)
       silhouette.rotation.y = Math.sin(t * 0.5) * 0.08
       const k = 1 - Math.exp(-dt * 8)

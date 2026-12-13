@@ -2,6 +2,7 @@
 // fils, se balancent, et qu'une lumière traverse lentement. Au bout du chemin,
 // la dernière affiche se déplie comme une porte de papier sur le monde suivant.
 import * as THREE from 'three'
+import { creerFond } from '../noyau/fond.js'
 import { creationsDepart } from '../donnees/creationsDepart.js'
 
 const H = 1.6 // hauteur d'une affiche
@@ -49,6 +50,9 @@ export function creerMondeDesign(ctx) {
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(COULEURS.clair.fond)
   scene.fog = new THREE.Fog(COULEURS.clair.fond, 9, 30)
+  // le fond animé du monde, à l'infini derrière la brume
+  const ciel = creerFond('trame', { accent: ctx.accent, couleurs: { sombre: { fond: '#15130f', trait: '#2b261e' }, clair: { fond: '#ece7de', trait: '#d6cebf' } } })
+  scene.add(ciel.mesh)
 
   const sol = new THREE.Mesh(new THREE.PlaneGeometry(40, 80), new THREE.MeshBasicMaterial({ color: COULEURS.clair.sol }))
   sol.rotation.x = -Math.PI / 2; sol.position.set(0, 0, -20); scene.add(sol)
@@ -130,6 +134,7 @@ export function creerMondeDesign(ctx) {
 
   let clair = true
   const appliquerMode = (c) => {
+    ciel.appliquerMode(c)
     clair = c
     const k = c ? COULEURS.clair : COULEURS.sombre
     scene.background.set(k.fond); scene.fog.color.set(k.fond)
@@ -146,6 +151,7 @@ export function creerMondeDesign(ctx) {
   return {
     nom: 'design', longueur: 1, scene, cles, porte, entree,
     mettreAJour({ t, dt, approche, camera }) {
+      ciel.mettreAJour(t)
       const k = 1 - Math.exp(-dt * 6)
       for (const a of affiches) {
         if (a.tex.userData.chargee && a.aspect !== a.tex.userData.aspect) poser(a, a.tex.userData.aspect)

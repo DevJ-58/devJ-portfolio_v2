@@ -45,6 +45,15 @@
 .vy-phrase--m1 strong { color: var(--encre-papier); font-style: italic; }
 .vy-phrase--m2 strong { color: var(--accent-texte); letter-spacing: -0.045em; }
 .vy-phrase--m3 strong { font-style: italic; color: #eef1f8; }
+.vy-phrase--m4 strong { color: var(--texte); }
+.vy-appel {
+  justify-self: start; margin-top: 10px; pointer-events: none; cursor: pointer;
+  font: 500 0.78rem/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--accent-texte); background: transparent; border: 1px solid currentColor; border-radius: 999px; padding: 14px 22px;
+  transition: background-color 0.25s, color 0.25s;
+}
+.vy-phrase[data-visible='true'] .vy-appel { pointer-events: auto; }
+.vy-appel:hover, .vy-appel:focus-visible { background: var(--accent-texte); color: rgb(var(--fond-rgb)); }
 .vy--clair .vy-phrase--m3 strong { color: #141a2b; }
 .vy:not(.vy--clair) .vy-phrase--m1 span { color: rgba(236, 231, 222, 0.62); }
 .vy--clair .vy-phrase--m1 span { color: rgba(42, 37, 32, 0.68); }

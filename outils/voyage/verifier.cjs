@@ -138,12 +138,24 @@ async function scenario(navigateur, appareil, options) {
   e = await pousser(0.5, 4500)
   await capture('02f-fond-du-puits')
 
+  // 3 quater. monde 5 : « Et toi ? », Fréjus et AXIS, le bouton vers le contact
+  e = await pousser(0.8, 5500)
+  verdict(appareil, 'saut → monde 5', e.index === 4 && (await opacite(4)) > 0.5, `monde ${e.index}, u ${e.u.toFixed(2)}`)
+  await capture('02g-toi')
+  await fige('monde 5')
+  await page.click('.vy-phrase--m4 .vy-appel'); await pause(1200)
+  const contact = (await page.$$('.vy-panneau')).length > 0
+  await capture('02h-contact')
+  await page.keyboard.press('Escape'); await pause(800)
+  verdict(appareil, '« Parlons de ton projet » → contact, Échap', contact && (await page.$$('.vy-panneau')).length === 0)
+  verdict(appareil, 'AXIS : survol', !!(await chercherMotif(/parler à axis/i)))
+
   // 4. retour en arrière à travers plusieurs portes
-  e = await pousser(-1.9, 5000)
+  e = await pousser(-2.7, 6000)
   verdict(appareil, 'retour → design', e.index === 1, `monde ${e.index}, u ${e.u.toFixed(2)}`)
 
   // 5. boucle : un tour complet ramène au web, tours = 1
-  e = await pousser(3, 6500)
+  e = await pousser(4, 8000)
   verdict(appareil, 'boucle → web, tours = 1', e.index === 0 && e.tours === 1, `monde ${e.index}, tours ${e.tours}`)
 
   // 6. redimensionnement en plein passage de porte

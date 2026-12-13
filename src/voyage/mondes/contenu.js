@@ -3,6 +3,7 @@
 // TikTok de Fréjus. Au fond, un grand téléphone debout : son écran s'élargit,
 // sa coque s'ouvre en deux, et le monde suivant apparaît.
 import * as THREE from 'three'
+import { creerFond } from '../noyau/fond.js'
 import { creerVideos, plusProches } from '../noyau/videos.js'
 import { contenusDepart } from '../donnees/contenusDepart.js'
 
@@ -43,13 +44,16 @@ export function creerMondeContenu(ctx) {
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(COULEURS.sombre.fond)
   scene.fog = new THREE.Fog(COULEURS.sombre.fond, 6, 26)
+  // le fond animé du monde, à l'infini derrière la brume
+  const ciel = creerFond('flux', { accent: ctx.accent, couleurs: { sombre: { fond: '#0a0d18', trait: '#1a2140' }, clair: { fond: '#e8ecf4', trait: '#c8cfdf' } } })
+  scene.add(ciel.mesh)
 
   // ── le sol percé, le bord du puits, la paroi, les anneaux
   const sol = new THREE.Mesh(new THREE.RingGeometry(R_PUITS, 40, 64), new THREE.MeshBasicMaterial({ color: COULEURS.sombre.paroi }))
   sol.rotation.x = -Math.PI / 2; sol.position.set(C.x, 0, C.z); scene.add(sol)
   const bord = new THREE.Mesh(new THREE.TorusGeometry(R_PUITS, 0.03, 6, 96), new THREE.MeshBasicMaterial({ color: accent }))
   bord.rotation.x = Math.PI / 2; bord.position.set(C.x, 0.01, C.z); scene.add(bord)
-  const paroi = new THREE.Mesh(new THREE.CylinderGeometry(R_PUITS, R_PUITS, -FOND + 2, 48, 1, true), new THREE.MeshBasicMaterial({ color: COULEURS.sombre.paroi, side: THREE.BackSide }))
+  const paroi = new THREE.Mesh(new THREE.CylinderGeometry(R_PUITS, R_PUITS, -FOND + 2, 48, 1, true), ciel.materiauParoi({ rayon: R_PUITS, brume: [6, 26] }))
   paroi.position.set(C.x, FOND / 2 - 1, C.z); scene.add(paroi)
   const fond = new THREE.Mesh(new THREE.CircleGeometry(R_PUITS, 48), new THREE.MeshBasicMaterial({ color: COULEURS.sombre.paroi }))
   fond.rotation.x = -Math.PI / 2; fond.position.set(C.x, FOND, C.z); scene.add(fond)
@@ -120,10 +124,11 @@ export function creerMondeContenu(ctx) {
 
   let clair = false, courant = false, vise = null
   const appliquerMode = (c) => {
+    ciel.appliquerMode(c)
     clair = c
     const k = c ? COULEURS.clair : COULEURS.sombre
     scene.background.set(k.fond); scene.fog.color.set(k.fond)
-    sol.material.color.set(k.paroi); paroi.material.color.set(k.paroi); fond.material.color.set(k.paroi)
+    sol.material.color.set(k.paroi); fond.material.color.set(k.paroi)
     anneaux.forEach((a) => a.material.color.set(k.anneau))
     telephones.forEach((t) => t.coque.material.color.set(k.coque)); moities.forEach((m) => m.material.color.set(k.coque))
   }
@@ -137,6 +142,7 @@ export function creerMondeContenu(ctx) {
     nom: 'contenu', longueur: 1, scene, cles, porte, entree,
     activer(a) { courant = a; videos.activer(a) },
     mettreAJour({ t, dt, approche, camera }) {
+      ciel.mettreAJour(t)
       const k = 1 - Math.exp(-Math.max(0, dt) * 7)
       const lum = clair ? COULEURS.clair.lum : 1
       for (const tel of telephones) {

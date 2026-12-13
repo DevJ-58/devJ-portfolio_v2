@@ -21,6 +21,7 @@ import { creerMondeDesign } from '@/voyage/mondes/design'
 import { creationsDepart } from '@/voyage/donnees/creationsDepart'
 import { creerMondeMontage } from '@/voyage/mondes/montage'
 import { creerMondeContenu } from '@/voyage/mondes/contenu'
+import { creerMondeToi } from '@/voyage/mondes/toi'
 import '@/composants/portfolio/portfolio.css'
 import './voyage.css'
 
@@ -29,18 +30,23 @@ const MONDES = [
   { fabrique: creerMondeDesign, numero: '02 — Le design', phrase: 'Je compose.', cote: 'droite' },
   { fabrique: creerMondeMontage, numero: '03 — Le montage', phrase: 'Je monte.', cote: 'gauche' },
   { fabrique: creerMondeContenu, numero: '04 — Le contenu', phrase: 'Je raconte.', cote: 'droite' },
+  { fabrique: creerMondeToi, numero: '05 — Toi', phrase: 'Et toi ?', cote: 'gauche', tenir: true, appel: 'Parlons de ton projet' },
 ]
 const ETIQUETTES = {
   projet: (d) => [d.type || 'Projet', 'Voir le projet'],
   affiche: (d) => [d.contexte || 'Affiche', "Voir l'affiche"],
   montage: (d) => [d.contexte || 'Montage', 'Voir le montage'],
   contenu: (d) => [d.contexte || 'TikTok', 'Voir la vidéo'],
+  toi: () => ['À propos', 'Me découvrir'],
+  axis: () => ['Assistant IA', 'Parler à AXIS'],
 }
 const COULEURS_TYPE = { frontend: '#5DCAA5', fullstack: '#378ADD', ia: '#D4537E', impact: '#EF9F27' }
 
 
 // la phrase d'un monde : monte de 0.05 à 0.15, reste, descend de 0.35 à 0.45
 const opacitePhrase = (u) => Math.max(0, Math.min(1, (u - 0.05) / 0.1, (0.45 - u) / 0.1))
+// « Toi » : la phrase et son bouton restent tant qu'on est devant Fréjus et AXIS
+const opaciteTenue = (u) => Math.max(0, Math.min(1, (u - 0.05) / 0.1, (0.72 - u) / 0.08))
 
 function PanneauInfos({ section, eff, clair, competences, onFermer }) {
   const [defileur, setDefileur] = useState(null)
@@ -98,9 +104,21 @@ function Voyage({ projets, creations, competences, eff, clair, accent, accentTex
         accent, clair,
         rappels: {
           surVise: (v) => setVise(v),
-          surClic: (v) => (v.type === 'projet' ? setProjet(v.donnee) : v.type === 'montage' || v.type === 'contenu' ? setMontage(v.donnee) : setAffiche(v.donnee)),
+          surClic: (v) => {
+            if (v.type === 'projet') setProjet(v.donnee)
+            else if (v.type === 'montage' || v.type === 'contenu') setMontage(v.donnee)
+            else if (v.type === 'toi') setInfos('about')
+            else if (v.type === 'axis') navigate('/experience')
+            else setAffiche(v.donnee)
+          },
           surMonde: (index, u) => {
-            phrasesRef.current.forEach((el, i) => { if (el) el.style.opacity = i === index ? opacitePhrase(u) : 0 })
+            phrasesRef.current.forEach((el, i) => {
+              if (!el) return
+              const o = i === index ? (MONDES[i].tenir ? opaciteTenue : opacitePhrase)(u) : 0
+              el.style.opacity = o
+              const visible = o > 0.5
+              if (el.dataset.visible !== String(visible)) { el.dataset.visible = String(visible); el.setAttribute('aria-hidden', String(!visible)) }
+            })
           },
         },
       })
@@ -190,6 +208,7 @@ function Voyage({ projets, creations, competences, eff, clair, accent, accentTex
         <div key={m.numero} ref={(el) => { phrasesRef.current[i] = el }} className={`vy-phrase vy-phrase--${m.cote} vy-phrase--m${i}`} aria-hidden={i !== 0}>
           <span>{m.numero}</span>
           <strong>{m.phrase}</strong>
+          {m.appel && <button type="button" className="vy-appel" tabIndex={-1} onClick={() => setInfos('contact')}>{m.appel}</button>}
         </div>
       ))}
 
