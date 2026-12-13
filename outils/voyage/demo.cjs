@@ -47,6 +47,15 @@ const SCENARIOS = {
       return [L * 0.5, H * 0.5]
     },
   },
+  // jalon 4 : le tour complet — web → design → montage → contenu → Toi → web, avec les fonds
+  'tour': {
+    duree: 82, depart: 0, clair: 36,
+    vitesse: (t) => (t < 2 ? 0 : t < 44 ? 0.08 : t < 52 ? 0.06 : t < 58 ? 0.05 : t < 70 ? 0.03 : t < 80 ? 0.06 : 0),
+    souris: (t) => {
+      if (t > 62 && t < 67) { const k = lisse(62, 63.5, t) * (1 - lisse(66, 67, t)); return [L * 0.5, H * (0.5 - 0.24 * k)] }
+      return [L * 0.5, H * 0.5]
+    },
+  },
 }
 const SCENARIO = SCENARIOS[process.argv[3] || 'jalon-1']
 
