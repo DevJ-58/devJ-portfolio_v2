@@ -82,6 +82,7 @@ function Zootrope({ projets, accent, accentTexte, clair, basculerMode }) {
     renderer.toneMapping = THREE.ACESFilmicToneMapping
     const camera = new THREE.PerspectiveCamera(60, 1, 0.05, 200)
     const charges = []
+    let nbCharges = 0 // images de projets arrivées (ou en échec) : l'intro attend les écrans
     const aJeter = []
 
     // ── Textures des projets (secours sobre en attendant l'image)
@@ -96,7 +97,8 @@ function Zootrope({ projets, accent, accentTexte, clair, basculerMode }) {
           entree.aspect = t.image.width / t.image.height
           entree.tex = t
           charges.forEach((f) => f())
-        }, undefined, () => {})
+          nbCharges += 1
+        }, undefined, () => { nbCharges += 1 })
       }
       aJeter.push(secours)
       return entree
@@ -186,13 +188,15 @@ function Zootrope({ projets, accent, accentTexte, clair, basculerMode }) {
 
     // ── État de l'interaction
     const S = {
-      debut: performance.now(), intro: 0, salle: false,
+      debut: null, ouverture: performance.now(), intro: 0, salle: false,
       rot: 0, rotCible: 0, derniereAction: performance.now(),
       souris: new THREE.Vector2(9, 9), sourisEcran: { x: 0, y: 0 }, survol: null,
       choisi: null, selP: 0, selSens: 0, depart: { pos: new THREE.Vector3(), quat: new THREE.Quaternion() },
       glisse: null,
     }
-    const DUREE_INTRO = 4.6
+    const DUREE_INTRO = 7.5
+    const ATTENTE_MAX = 2500 // au plus tard, on plonge même si des écrans manquent
+    const PRETS = Math.min(8, projets.filter((p) => p.img).length)
     const portrait = () => camera.aspect < 0.8
     const posVedette = () => new THREE.Vector3(0, portrait() ? 2.7 : 2.35, portrait() ? -2.6 : -3.2)
     const largeurVedette = () => (portrait() ? 3.2 : 4.6)
@@ -210,6 +214,7 @@ function Zootrope({ projets, accent, accentTexte, clair, basculerMode }) {
     }
     const fermer = () => { if (S.choisi) S.selSens = -1; setFicheVisible(false) }
     const passerIntro = () => { if (!S.salle) S.debut = performance.now() - DUREE_INTRO * 0.72 * 1000 }
+    const pretsAPlonger = (now) => nbCharges >= PRETS || now - S.ouverture > ATTENTE_MAX
     const tournerVers = (k) => {
       // amène la colonne du projet k devant, par le plus court chemin, puis l'ouvre
       const cible = (ancre(k) / COLONNES) * Math.PI * 2
@@ -291,7 +296,8 @@ function Zootrope({ projets, accent, accentTexte, clair, basculerMode }) {
       raf = requestAnimationFrame(boucle)
       const dt = Math.min(0.05, (now - dernier) / 1000); dernier = now
       const t = now / 1000
-      S.intro = clamp01((now - S.debut) / 1000 / DUREE_INTRO)
+      if (S.debut === null && pretsAPlonger(now)) S.debut = now
+      S.intro = S.debut === null ? 0 : clamp01((now - S.debut) / 1000 / DUREE_INTRO)
       const ip = Math.round(S.intro * 50) / 50
       if (ip !== dernierIntro) { dernierIntro = ip; setIntroP(ip) }
       if (!S.salle && S.intro >= 1) { S.salle = true; setPhase('salle') }
@@ -404,8 +410,8 @@ function Zootrope({ projets, accent, accentTexte, clair, basculerMode }) {
   const enLigne = projet && (projet.status === 'EN LIGNE' || projet.status === 'EN PRODUCTION')
   const projetSurvole = survole >= 0 ? projets[survole] : null
   const voile = 0.4 * Math.max(0, 1 - Math.abs(introP - COUPE) / 0.04)
-  const titreOpacite = 1 - entre(introP, 0.18, 0.28)
-  const phraseOpacite = Math.min(entre(introP, 0.28, 0.35), 1 - entre(introP, 0.5, 0.56))
+  const titreOpacite = 1 - entre(introP, 0.31, 0.38)
+  const phraseOpacite = Math.min(entre(introP, 0.4, 0.45), 1 - entre(introP, 0.52, 0.56))
 
   return (
     <div className={`zt${clair ? ' zt--clair' : ''}`} style={{ '--bleu': BLEU, '--accent-texte': accentTexte }}>
