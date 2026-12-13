@@ -21,11 +21,12 @@ export function creerVideos({ charger, dom = typeof document !== 'undefined' }) 
       const lot = { secours, videoTex: null, element: null, pret: false }
       if (dom && url) {
         const el = document.createElement('video')
-        Object.assign(el, { muted: true, loop: true, playsInline: true, preload: 'metadata', crossOrigin: 'anonymous' })
+        Object.assign(el, { muted: true, loop: true, playsInline: true, preload: 'none', crossOrigin: 'anonymous' })
         el.setAttribute('playsinline', ''); el.setAttribute('muted', '')
         el.addEventListener('loadeddata', () => {
           lot.videoTex = new THREE.VideoTexture(el)
           lot.videoTex.colorSpace = THREE.SRGBColorSpace
+          lot.videoTex.needsUpdate = true // l'image courante existe : l'envoyer tout de suite, pas d'écran noir
           lot.pret = true
         }, { once: true })
         el.addEventListener('error', () => { lot.echec = true }, { once: true })

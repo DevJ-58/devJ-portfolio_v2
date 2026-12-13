@@ -11,7 +11,13 @@ const ENTREE = { x: 0, y: Y, z: 5 }
 const C = { x: 0, z: -9 } // axe du puits
 const R_PUITS = 4.2, R_TEL = 3.3, FOND = -44, BAISSE = 3.2 // BAISSE : de combien le regard plonge
 const PORTE = { x: 0, y: -42.6, z: -12.2, l: 3.6, h: 2.4 }
-const PAS_Y = 1.45, PAS_A = 0.62, A0 = 4.2, Y0 = -3 // A0 : l'hélice commence sur la paroi d'en face
+const PAS_Y = 1.45, Y0 = -3
+// la caméra descend de Y_HAUT à Y_BAS en regardant BAISSE plus bas. L'hélice fait
+// exactement deux tours entre le premier et le dernier point regardé, et ces deux
+// points sont sur la paroi d'en face (cap −z) : pas de demi-tour au fond du puits.
+const Y_HAUT = -1, Y_BAS = -37
+const PAS_A = (4 * Math.PI) / ((Y_HAUT - Y_BAS) / PAS_Y)
+const A0 = 1.5 * Math.PI - PAS_A * ((Y0 - (Y_HAUT - BAISSE)) / PAS_Y)
 const ECRAN = { l: 1.3, h: 1.3 * 16 / 9 }
 const COULEURS = {
   sombre: { fond: '#0a0d18', paroi: '#0f1322', anneau: '#262d47', coque: '#151a2b', lum: 1 },
@@ -97,7 +103,7 @@ export function creerMondeContenu(ctx) {
     { u: 0, pos: [0, Y, ENTREE.z - 1], regard: [0, Y, ENTREE.z - 11] },
     { u: 0.08, pos: [0, 1.3, -4.2], regard: [0, -3.2, -9.5] },
   ]
-  const Y_HAUT = -1, Y_BAS = -37, NH = 16
+  const NH = 16
   for (let k = 0; k < NH; k++) {
     const f = k / (NH - 1), y = Y_HAUT + (Y_BAS - Y_HAUT) * f
     const a = angleA(y - BAISSE)

@@ -52,11 +52,14 @@ void main(){
   gl_Position = projectionMatrix * modelViewMatrix * vec4(centre.xyz + p, 1.0);
 }`
 const FRAG_ECLAT = /* glsl */`
-uniform sampler2D carte; uniform float lum;
+uniform sampler2D carte; uniform float lum; uniform float video;
 varying vec2 vUv; varying float vAlpha;
 void main(){
   if (vAlpha < 0.01) discard;
-  gl_FragColor = vec4(texture2D(carte, vUv).rgb * lum, vAlpha);
+  vec4 c = texture2D(carte, vUv);
+  // une VideoTexture arrive non décodée (transfert linéaire forcé) : la décoder du sRGB comme les autres
+  if (video > 0.5) c = sRGBTransferEOTF(c);
+  gl_FragColor = vec4(c.rgb * lum, vAlpha);
 }`
 
 export function creerMondeMontage(ctx) {
@@ -138,7 +141,7 @@ export function creerMondeMontage(ctx) {
   const cases = new Float32Array(n * 2), aleas = new Float32Array(n)
   const eclat = new THREE.InstancedMesh(geoCase, new THREE.ShaderMaterial({
     vertexShader: VERT_ECLAT, fragmentShader: FRAG_ECLAT, transparent: true, depthWrite: false,
-    uniforms: { carte: { value: lotPorte.texture }, progres: { value: 0 }, lum: { value: 1 }, taille: { value: new THREE.Vector2(PORTE.l, PORTE.h) }, grille: { value: new THREE.Vector2(CELLULES.x, CELLULES.y) } },
+    uniforms: { carte: { value: lotPorte.texture }, video: { value: 0 }, progres: { value: 0 }, lum: { value: 1 }, taille: { value: new THREE.Vector2(PORTE.l, PORTE.h) }, grille: { value: new THREE.Vector2(CELLULES.x, CELLULES.y) } },
   }), n)
   const mat4 = new THREE.Matrix4()
   for (let j = 0, k = 0; j < CELLULES.y; j++) for (let i = 0; i < CELLULES.x; i++, k++) {
@@ -198,6 +201,7 @@ export function creerMondeMontage(ctx) {
       }
       const u = eclat.material.uniforms
       if (u.carte.value !== lotPorte.texture) u.carte.value = lotPorte.texture
+      u.video.value = u.carte.value?.isVideoTexture ? 1 : 0
       u.progres.value = THREE.MathUtils.clamp((approche - 0.35) / 0.65, 0, 1)
       cadrePorte.visible = u.progres.value < 0.4
       // seules les vidéos proches de la caméra jouent, et seulement dans le monde courant
